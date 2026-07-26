@@ -18,7 +18,20 @@ changing the audited prototype pipeline.
   [`finflow_experiments`](../finflow_experiments/), with its six synthetic
   fixture records under
   [`tests/fixtures/research/phase1b`](../tests/fixtures/research/phase1b/).
+- [`dataset-governance`](dataset-governance/) contains Phase 1C versioned
+  lifecycle, annotation, split, privacy, licence, and
+  preregistration-candidate policies.
+- Phase 1C contracts are isolated in
+  [`finflow_core/dataset_contracts.py`](../finflow_core/dataset_contracts.py);
+  governed CLI operations remain provider-free in
+  [`finflow_experiments`](../finflow_experiments/).
 
 No pilot benchmark data has been generated and no comparative experiment has
 been run. Phase 1B fixture runs are engineering validation only. Academic
 novelty remains unverified pending the documented literature review.
+
+Phase 1C still contains no pilot or main-study document. Its small fixtures are
+explicitly `engineering_fixture` or `annotation_calibration`, and neither class
+may enter final evaluation. The preregistration snapshot status is
+`preregistration_candidate`, not preregistered; all unresolved decisions and
+the absence of research results remain explicit.

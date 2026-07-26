@@ -1,0 +1,32 @@
+# Privacy, consent, licence, and provenance
+
+Every source records title, organisation, stable reference where applicable,
+acquisition date, version, ownership status, fingerprint, provenance notes,
+source-family ID, reviewer, and timestamp. Non-synthetic candidates also
+require a licence or permission identifier and reference.
+
+Permission is not a single flag. The registry separates permission to analyse,
+permission to redistribute the source, and permission to publish derived
+annotations, plus derivative-work status and citation requirements. A source
+can therefore be locally analysable while redistribution remains prohibited.
+
+Private or restricted candidates cannot be eligible without required consent
+in granted status, a safe evidence reference, permitted research uses, and
+human privacy approval. Consent documents themselves are not committed.
+Provider processing is a separate explicit boolean and is never inferred.
+
+Privacy review covers direct and contact identifiers; account, customer,
+employee, and vendor identifiers; bank/payment details; sensitive business
+values; private contracts; PDF metadata and document properties; and
+spreadsheet comments or hidden fields where detectable. Redaction-required
+records remain ineligible until redaction is complete. Retention policy and any
+deletion deadline are recorded per candidate.
+
+Automated pattern checks are incomplete screening aids, not legal
+determinations. Every non-synthetic candidate requires human review. Phase 1C
+contains no real financial or private document.
+
+See
+[`privacy-policy.json`](../../research/dataset-governance/privacy-policy.json)
+and
+[`licence-policy.json`](../../research/dataset-governance/licence-policy.json).

@@ -1,0 +1,26 @@
+# Adjudication protocol
+
+Independent annotations are retained; one annotator's values do not silently
+overwrite another's. Material disagreement includes task or document labels,
+fact presence or value, units or currency, expected warnings, material risks,
+and evidence references.
+
+1. Complete two blind, independent assignments.
+2. Calculate field-appropriate agreement and enumerate material disagreements.
+3. Move the record to `disagreement_review` when material fields disagree.
+4. Assign a pseudonymous adjudicator who is not either annotator.
+5. Review the source evidence and both preserved annotations.
+6. Record disputed fields, both annotation IDs, resolution, rationale,
+   confidence, escalation state, adjudicator, and timestamp.
+7. Escalate unresolved domain ambiguity; do not force consensus.
+8. Create the final gold annotation only after resolution and quality control.
+
+An adjudicated gold record is invalid without an adjudicator and rationale.
+Early calibration may expose ambiguities without finalising gold, but pilot and
+main records cannot be frozen without the required independent review.
+
+Agreement uses exact categorical agreement, Cohen's kappa where defined, set
+precision/recall/F1 for evidence and warnings, tolerance-aware numeric
+agreement, absolute and relative differences, disagreement counts, and
+field-level missingness. One statistic is never forced onto incompatible field
+types, and undefined cases remain null with warnings.
