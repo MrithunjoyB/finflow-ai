@@ -3,16 +3,29 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
 from typing import Any, Dict, Optional, Sequence
 
 from finflow_core.contracts import ContractValidationError
+from finflow_core.dataset_contracts import (
+    dataset_contract_to_dict,
+    load_annotation_bundle,
+    load_governance_registry,
+    load_split_assignments,
+)
 
+from .annotation import agreement_report, validate_annotations
+from .dataset_card import render_dataset_card
 from .dataset import load_dataset_manifest
+from .governance import governance_summary, validate_governance
 from .ingestion import HarnessError, validate_dataset_files
+from .leakage import audit_leakage
 from .persistence import PersistenceError, inspect_run, persist_run, verify_run
+from .preregistration import check_preregistration
+from .splits import load_policy, plan_split, split_plan_to_dict
 from .v0 import execute_v0
 
 
@@ -54,6 +67,38 @@ def _emit(data: Dict[str, Any], machine_readable: bool) -> None:
         )
         for mismatch in data["mismatches"]:
             print(f"- {mismatch}")
+    elif data.get("command") == "validate-governance":
+        print(
+            f"valid governance registry {data['dataset_name']} "
+            f"{data['dataset_version']}: {data['record_count']} candidates"
+        )
+    elif data.get("command") == "validate-annotations":
+        print(
+            f"valid annotation bundle {data['bundle_id']}: "
+            f"{data['annotation_count']} annotations"
+        )
+    elif data.get("command") == "plan-split":
+        print(
+            f"wrote {data['assignment_count']} deterministic assignments "
+            f"to {data['output']}"
+        )
+    elif data.get("command") == "audit-leakage":
+        print(
+            f"leakage audit {'passed' if data['passed'] else 'failed'}: "
+            f"{data['finding_count']} findings"
+        )
+    elif data.get("command") == "agreement-report":
+        print(
+            f"agreement report for {data['bundle_id']}: "
+            f"{data['metric_count']} field-appropriate metrics"
+        )
+    elif data.get("command") == "render-dataset-card":
+        print(f"wrote deterministic dataset card to {data['output']}")
+    elif data.get("command") == "preregistration-check":
+        print(
+            f"valid {data['status']} snapshot: "
+            f"{data['checked_reference_count']} hashes verified"
+        )
     else:
         print(data.get("message", "Command completed."))
 
@@ -88,8 +133,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m finflow_experiments.cli",
         description=(
-            "Validate synthetic research fixtures and execute the offline, "
-            "provider-free V0 deterministic baseline."
+            "Validate research fixtures, govern candidate data and annotations, "
+            "and execute the offline, provider-free V0 deterministic baseline."
         ),
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -128,6 +173,59 @@ def build_parser() -> argparse.ArgumentParser:
     )
     verify.add_argument("--run-dir", required=True, type=Path)
     _add_json_flag(verify)
+
+    governance = subparsers.add_parser(
+        "validate-governance",
+        help="strictly validate a governed candidate registry without writes",
+    )
+    governance.add_argument("--registry", required=True, type=Path)
+    _add_json_flag(governance)
+
+    annotations = subparsers.add_parser(
+        "validate-annotations",
+        help="strictly validate assignments, annotations, adjudication, and gold records",
+    )
+    annotations.add_argument("--annotations", required=True, type=Path)
+    _add_json_flag(annotations)
+
+    split = subparsers.add_parser(
+        "plan-split",
+        help="create a deterministic group-aware split plan at an explicit output path",
+    )
+    split.add_argument("--registry", required=True, type=Path)
+    split.add_argument("--policy", required=True, type=Path)
+    split.add_argument("--output", required=True, type=Path)
+    _add_json_flag(split)
+
+    leakage = subparsers.add_parser(
+        "audit-leakage",
+        help="audit exact, normalised, near-duplicate, and related-group leakage",
+    )
+    leakage.add_argument("--registry", required=True, type=Path)
+    leakage.add_argument("--assignments", required=True, type=Path)
+    _add_json_flag(leakage)
+
+    agreement = subparsers.add_parser(
+        "agreement-report",
+        help="compute field-appropriate two-rater agreement without result claims",
+    )
+    agreement.add_argument("--annotations", required=True, type=Path)
+    _add_json_flag(agreement)
+
+    card = subparsers.add_parser(
+        "render-dataset-card",
+        help="render a deterministic claim-conservative dataset card",
+    )
+    card.add_argument("--registry", required=True, type=Path)
+    card.add_argument("--output", required=True, type=Path)
+    _add_json_flag(card)
+
+    preregistration = subparsers.add_parser(
+        "preregistration-check",
+        help="verify candidate status and every frozen protocol/policy hash",
+    )
+    preregistration.add_argument("--snapshot", required=True, type=Path)
+    _add_json_flag(preregistration)
     return parser
 
 
@@ -193,6 +291,140 @@ def _verify_command(args: argparse.Namespace) -> int:
     return EXIT_OK if summary.valid else EXIT_ARTEFACT
 
 
+def _validate_governance_command(args: argparse.Namespace) -> int:
+    registry = validate_governance(args.registry)
+    data = governance_summary(registry)
+    data.update({"command": "validate-governance", "ok": True})
+    _emit(data, args.json)
+    return EXIT_OK
+
+
+def _validate_annotations_command(args: argparse.Namespace) -> int:
+    bundle = validate_annotations(args.annotations)
+    _emit(
+        {
+            "command": "validate-annotations",
+            "ok": True,
+            "bundle_id": bundle.bundle_id,
+            "lifecycle_class": bundle.lifecycle_class.value,
+            "assignment_count": len(bundle.assignments),
+            "annotation_count": len(bundle.annotations),
+            "adjudication_count": len(bundle.adjudications),
+            "gold_count": len(bundle.gold_annotations),
+        },
+        args.json,
+    )
+    return EXIT_OK
+
+
+def _write_text(path: Path, payload: str) -> None:
+    if not path.parent.is_dir():
+        raise ContractValidationError("output parent directory does not exist")
+    try:
+        path.write_text(payload, encoding="utf-8")
+    except OSError as exc:
+        raise ContractValidationError("output could not be written safely") from exc
+
+
+def _plan_split_command(args: argparse.Namespace) -> int:
+    registry = load_governance_registry(args.registry)
+    policy = load_policy(args.policy)
+    assignments, report = plan_split(registry, policy)
+    payload = split_plan_to_dict(assignments, report)
+    _write_text(
+        args.output,
+        json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+    )
+    _emit(
+        {
+            "command": "plan-split",
+            "ok": True,
+            "assignment_count": len(assignments),
+            "policy_version": policy.policy_version,
+            "seed": policy.random_seed,
+            "output": str(args.output),
+            "balance_report": report["balance"],
+        },
+        args.json,
+    )
+    return EXIT_OK
+
+
+def _audit_leakage_command(args: argparse.Namespace) -> int:
+    registry = load_governance_registry(args.registry)
+    assignments = load_split_assignments(args.assignments)
+    result = audit_leakage(registry, assignments)
+    finding_count = (
+        len(result.exact_duplicates)
+        + len(result.normalised_duplicates)
+        + len(result.near_duplicate_pairs)
+        + len(result.group_leakage)
+    )
+    data = dataset_contract_to_dict(result)
+    data.update(
+        {
+            "command": "audit-leakage",
+            "ok": result.passed,
+            "finding_count": finding_count,
+        }
+    )
+    _emit(data, args.json)
+    return EXIT_OK if result.passed else EXIT_ARTEFACT
+
+
+def _agreement_report_command(args: argparse.Namespace) -> int:
+    bundle = load_annotation_bundle(args.annotations)
+    report = agreement_report(bundle)
+    payload = dataset_contract_to_dict(report)
+    payload.update(
+        {
+            "command": "agreement-report",
+            "ok": True,
+            "metric_count": len(report["metrics"]),
+        }
+    )
+    _emit(payload, args.json)
+    return EXIT_OK
+
+
+def _render_dataset_card_command(args: argparse.Namespace) -> int:
+    registry = load_governance_registry(args.registry)
+    rendered = render_dataset_card(registry)
+    _write_text(args.output, rendered)
+    _emit(
+        {
+            "command": "render-dataset-card",
+            "ok": True,
+            "dataset_name": registry.dataset_name,
+            "dataset_version": registry.dataset_version,
+            "output": str(args.output),
+            "sha256": hashlib.sha256(rendered.encode("utf-8")).hexdigest(),
+        },
+        args.json,
+    )
+    return EXIT_OK
+
+
+def _preregistration_check_command(args: argparse.Namespace) -> int:
+    result = check_preregistration(args.snapshot)
+    snapshot = result["snapshot"]
+    _emit(
+        {
+            "command": "preregistration-check",
+            "ok": True,
+            "snapshot_version": snapshot.snapshot_version,
+            "status": snapshot.status,
+            "protocol_version": snapshot.protocol_version,
+            "checked_reference_count": len(result["checked_references"]),
+            "blockers": list(snapshot.blockers),
+            "external_registration_completed": False,
+            "result_claim_count": 0,
+        },
+        args.json,
+    )
+    return EXIT_OK
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -205,6 +437,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return _inspect_command(args)
         if args.command == "verify-run":
             return _verify_command(args)
+        if args.command == "validate-governance":
+            return _validate_governance_command(args)
+        if args.command == "validate-annotations":
+            return _validate_annotations_command(args)
+        if args.command == "plan-split":
+            return _plan_split_command(args)
+        if args.command == "audit-leakage":
+            return _audit_leakage_command(args)
+        if args.command == "agreement-report":
+            return _agreement_report_command(args)
+        if args.command == "render-dataset-card":
+            return _render_dataset_card_command(args)
+        if args.command == "preregistration-check":
+            return _preregistration_check_command(args)
     except ContractValidationError as exc:
         _emit_error(
             args.command,

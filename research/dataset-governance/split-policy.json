@@ -1,0 +1,46 @@
+{
+  "policy_version": "1.0.0",
+  "allowed_lifecycle_classes": [
+    "pilot_benchmark"
+  ],
+  "split_allocations": [
+    {
+      "split_label": "pilot_frozen",
+      "proportion": null,
+      "fixed_count": 60,
+      "protected_holdout": true,
+      "final_evaluation": false
+    }
+  ],
+  "balancing_fields": [
+    "stratum",
+    "media_type",
+    "source_type",
+    "data_classification",
+    "entity_group",
+    "template_family"
+  ],
+  "grouping_fields": [
+    "document_fingerprint",
+    "normalised_text_fingerprint",
+    "near_duplicate_text",
+    "entity_group_id",
+    "template_family_id",
+    "source_family_id",
+    "underlying_record_id",
+    "reporting_period_with_entity",
+    "generator_family_id",
+    "translation_group_id"
+  ],
+  "random_seed": 104729,
+  "deterministic_algorithm_version": "1.0.0",
+  "protected_holdout_rules": [
+    "Freeze exactly 10 records in each of six strata before comparative V1-V5 execution.",
+    "Do not inspect pilot outputs for prompt or router tuning.",
+    "Do not replace a frozen record after result inspection without a versioned amendment.",
+    "Keep every related group wholly within the pilot boundary."
+  ],
+  "leakage_threshold": "0.80",
+  "amendment_process": "Create a new semantic policy version, stable amendment ID, rationale, affected record list, prior assignments, replacement assignments, authorising reviewer, and timestamp.",
+  "amendment_id": null
+}

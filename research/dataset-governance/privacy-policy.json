@@ -1,0 +1,25 @@
+{
+  "policy_version": "1.0.0",
+  "status": "development",
+  "screening_categories": [
+    "direct identifiers",
+    "contact details",
+    "account or customer identifiers",
+    "employee identifiers",
+    "vendor identifiers",
+    "bank or payment details",
+    "sensitive business values",
+    "private contracts",
+    "hidden PDF metadata",
+    "document properties",
+    "spreadsheet comments or hidden fields where detectable"
+  ],
+  "automated_screening_role": "Screening aid only; it is incomplete and is not a legal determination.",
+  "human_review_rule": "Every non-synthetic candidate requires documented human privacy review before eligibility.",
+  "redaction_rule": "A record requiring redaction remains ineligible until redaction is complete and reviewed.",
+  "provider_processing_rule": "Provider-processing permission is an explicit boolean and is never inferred from general analysis permission.",
+  "retention_rule": "Each candidate records a retention policy and, where applicable, a deletion deadline.",
+  "withdrawal_rule": "Withdrawn records leave all split pools; audit metadata is retained only to the extent legally and ethically permitted.",
+  "committed_data_rule": "No real sensitive document or private consent document is committed. Governance fixtures contain safe metadata references only.",
+  "legal_disclaimer": "Automated checks and this policy do not replace qualified privacy, legal, or information-security review."
+}

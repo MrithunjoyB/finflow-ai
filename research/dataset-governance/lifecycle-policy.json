@@ -1,0 +1,80 @@
+{
+  "policy_version": "1.0.0",
+  "status": "development",
+  "data_classes": {
+    "engineering_fixture": {
+      "purpose": [
+        "parser development",
+        "contract and CLI tests",
+        "extraction and failure-path tests"
+      ],
+      "evaluation_eligibility": "never",
+      "transition_to": []
+    },
+    "annotation_calibration": {
+      "purpose": [
+        "annotator training",
+        "instruction refinement",
+        "adjudication rehearsal",
+        "effort and ambiguity estimation"
+      ],
+      "evaluation_eligibility": "never_final_evaluation",
+      "transition_to": []
+    },
+    "pilot_benchmark": {
+      "purpose": [
+        "variance estimation",
+        "routing reliability",
+        "metric calibration",
+        "cost and runtime estimation",
+        "main-study power analysis"
+      ],
+      "evaluation_eligibility": "separately_frozen_pilot_only",
+      "transition_to": []
+    },
+    "main_benchmark": {
+      "purpose": [
+        "powered confirmatory evaluation with a protected portion"
+      ],
+      "evaluation_eligibility": "development_or_protected_evaluation_as_declared",
+      "transition_to": []
+    }
+  },
+  "record_state_machine": {
+    "candidate": ["privacy_reviewed", "excluded", "withdrawn"],
+    "privacy_reviewed": ["eligible", "excluded", "withdrawn"],
+    "eligible": ["assigned", "excluded", "withdrawn"],
+    "assigned": ["independently_annotated", "withdrawn"],
+    "independently_annotated": [
+      "disagreement_review",
+      "quality_checked",
+      "withdrawn"
+    ],
+    "disagreement_review": ["adjudicated", "withdrawn"],
+    "adjudicated": ["quality_checked", "withdrawn"],
+    "quality_checked": ["frozen", "withdrawn"],
+    "frozen": [],
+    "excluded": [],
+    "withdrawn": []
+  },
+  "reclassification_policy": "Engineering fixtures and annotation calibration records cannot be relabelled into pilot or main benchmark evidence. A newly acquired record requires new provenance and lifecycle identity.",
+  "existing_fixture_mappings": [
+    {
+      "manifest_reference": "tests/fixtures/research/phase1b/manifest.json",
+      "existing_manifest_classification": "fixture",
+      "governed_lifecycle_class": "engineering_fixture",
+      "expected_record_count": 6,
+      "pilot_or_main_evidence_permitted": false
+    },
+    {
+      "manifest_reference": "tests/fixtures/research/minimal_run_manifest.json",
+      "existing_manifest_classification": "contract_fixture",
+      "governed_lifecycle_class": "engineering_fixture",
+      "expected_record_count": 1,
+      "pilot_or_main_evidence_permitted": false
+    }
+  ],
+  "pilot_freeze_rule": "The pilot may be frozen only at exactly 60 paired records with 10 records in each of the six protocol strata, before V1-V5 execution.",
+  "replacement_rule": "Post-result pilot replacement is prohibited except through a versioned amendment that preserves the exclusion and replacement history.",
+  "result_category_permitted": false
+}

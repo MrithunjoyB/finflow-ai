@@ -1,0 +1,77 @@
+{
+  "schema_version": "1.0.0",
+  "status": "development",
+  "ground_truth_policy": "Canonical facts require deterministic or human verification against source evidence; model-only answers are not ground truth.",
+  "unknown_value_policy": "Unknown values remain null or explicitly unknown and are never imputed.",
+  "currency_policy": "Currency must be explicit in the source or resolved by documented human review; locale alone is insufficient.",
+  "fact_fields": {
+    "fact_id": "non-blank stable identifier",
+    "fact_type": [
+      "monetary",
+      "percentage",
+      "count",
+      "date",
+      "text",
+      "calculated",
+      "unknown"
+    ],
+    "label": "source-grounded label",
+    "raw_value": "verbatim or deterministically normalised source value",
+    "numeric_value": "base-10 Decimal string or null",
+    "unit": "explicit unit or null",
+    "currency": "explicit currency or null",
+    "period_or_date": "explicit period/date or null",
+    "evidence_ids": "one or more traceable evidence references",
+    "derivation_formula": "required for calculated facts",
+    "source_fact_ids": "required for calculated facts",
+    "verification_method": "human or deterministic source verification"
+  },
+  "evidence_fields": {
+    "evidence_id": "stable identifier",
+    "document_id": "governed source document identifier",
+    "source_reference": "safe stable reference, never an absolute local path",
+    "locator": "page, row/column, character span, table, or cell locator",
+    "source_excerpt": "minimal traceable excerpt",
+    "verification_method": "human or deterministic source verification",
+    "verified_by": "pseudonymous reviewer or deterministic method version"
+  },
+  "annotation_fields": [
+    "task_stratum",
+    "document_type",
+    "canonical_facts",
+    "evidence_references",
+    "expected_calculations",
+    "expected_warnings",
+    "material_risks",
+    "ambiguity_notes",
+    "prohibited_unsupported_conclusions",
+    "acceptable_response_variations",
+    "annotation_confidence",
+    "reviewer_notes"
+  ],
+  "numeric_precision": "Decimal strings are preserved exactly; binary floating-point is not used for financial truth.",
+  "calibration_single_annotation_fields": [
+    "document_type",
+    "reviewer_notes",
+    "initial ambiguity notes"
+  ],
+  "frozen_benchmark_dual_annotation_fields": [
+    "task_stratum",
+    "canonical_facts",
+    "evidence_references",
+    "expected_calculations",
+    "expected_warnings",
+    "material_risks",
+    "acceptable response boundaries",
+    "unsupported conclusions"
+  ],
+  "finalisation_requirements": [
+    "completed independent assignments",
+    "blind annotation for pilot and main records",
+    "material disagreement review",
+    "adjudication rationale where adjudicated",
+    "independent adjudicator",
+    "quality-control review",
+    "recorded schema version"
+  ]
+}
