@@ -1,0 +1,193 @@
+{
+  "schema_version": "1.0.0",
+  "run_id": "synthetic-run-001",
+  "experiment_id": "phase-1a-contract-fixture-not-an-experiment",
+  "protocol_version": "0.1.0",
+  "dataset_id": "fictional-contract-fixtures",
+  "dataset_version": "0.1.0",
+  "document": {
+    "schema_version": "1.0.0",
+    "document_id": "fictional-document-001",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "original_filename": "fictional_invoice.txt",
+    "media_type": "text/plain",
+    "byte_size": 128,
+    "data_classification": "synthetic",
+    "source_name": "FinFlow Phase 1A fictional fixture",
+    "source_uri": "synthetic://phase-1a/fictional-document-001",
+    "licence": "fixture-only",
+    "synthetic": true,
+    "annotation_version": "0.1.0"
+  },
+  "variant": "V5_ROUTED_VERIFIED",
+  "seed": 20260726,
+  "started_at": "2026-07-26T06:00:00+00:00",
+  "ended_at": "2026-07-26T06:00:01+00:00",
+  "final_status": "succeeded",
+  "routing_decision": {
+    "router_version": "fictional-router-0.1.0",
+    "task_scores": [
+      {
+        "task_label": "invoice_payables",
+        "score": 0.99
+      }
+    ],
+    "selected_task_labels": [
+      "invoice_payables"
+    ],
+    "selected_roles": [
+      "financial_analyst"
+    ],
+    "rationale": "Synthetic fixture route; not a measured routing result.",
+    "confidence": 0.99,
+    "oracle_routing": false,
+    "random_routing": false,
+    "random_seed": null
+  },
+  "role_executions": [
+    {
+      "execution_id": "fictional-execution-001",
+      "role": "financial_analyst",
+      "status": "succeeded",
+      "input_evidence_ids": [
+        "fictional-evidence-001"
+      ],
+      "output_claim_ids": [
+        "fictional-claim-001"
+      ],
+      "started_at": "2026-07-26T06:00:00+00:00",
+      "ended_at": "2026-07-26T06:00:01+00:00",
+      "provider_usage": {
+        "provider": "fictional-provider",
+        "model": "fictional-model",
+        "model_version": "fixture-0",
+        "request_count": 1,
+        "input_tokens": 10,
+        "output_tokens": 5,
+        "total_tokens": 15,
+        "latency_ms": 100,
+        "retry_count": 0,
+        "timeout_count": 0,
+        "actual_cost": null,
+        "billing_currency": null,
+        "usage_source": "synthetic fixture; no provider billing record"
+      },
+      "failures": [],
+      "prompt_version": "fixture-prompt-0.1.0",
+      "prompt_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "model_parameters_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "attempt_count": 1
+    }
+  ],
+  "facts": [
+    {
+      "fact_id": "fictional-fact-001",
+      "fact_kind": "monetary",
+      "label": "Fictional invoice total",
+      "raw_value": "USD 1234.567890123456789",
+      "numeric_value": "1234.567890123456789",
+      "unit": "currency",
+      "currency": "USD",
+      "period": "fictional-period",
+      "evidence_ids": [
+        "fictional-evidence-001"
+      ],
+      "derivation_formula": null,
+      "source_fact_ids": [],
+      "confidence": 1.0
+    }
+  ],
+  "evidence_spans": [
+    {
+      "evidence_id": "fictional-evidence-001",
+      "document_id": "fictional-document-001",
+      "kind": "text",
+      "locator": {
+        "page_number": null,
+        "row_index": null,
+        "column_name": null,
+        "character_start": 0,
+        "character_end": 30,
+        "table_reference": null,
+        "cell_reference": null
+      },
+      "source_excerpt": "Fictional total: USD 1234.567890123456789",
+      "extraction_method": "synthetic_fixture",
+      "confidence": 1.0,
+      "source_reference": "synthetic://phase-1a/fictional-document-001#chars=0,30",
+      "warnings": [
+        "Synthetic fixture only; not financial data or a research result."
+      ]
+    }
+  ],
+  "atomic_claims": [
+    {
+      "claim_id": "fictional-claim-001",
+      "claim_text": "The fictional document states a total of USD 1234.567890123456789.",
+      "claim_kind": "observation",
+      "producing_role": "financial_analyst",
+      "evidence_ids": [
+        "fictional-evidence-001"
+      ],
+      "source_fact_ids": [
+        "fictional-fact-001"
+      ],
+      "uncertainty": "None within the fictional fixture.",
+      "is_numeric_assertion": true,
+      "generation_stage": "role_execution"
+    }
+  ],
+  "verification_results": [
+    {
+      "verification_id": "fictional-verification-001",
+      "claim_id": "fictional-claim-001",
+      "verdict": "supported",
+      "cited_evidence_ids": [
+        "fictional-evidence-001"
+      ],
+      "confidence": 1.0,
+      "rationale": "The fictional claim exactly matches the fictional excerpt.",
+      "verifier_identity": "phase-1a-fixture-verifier",
+      "verifier_version": "0.1.0",
+      "blinded_variant": true,
+      "timestamp": "2026-07-26T06:00:01+00:00"
+    }
+  ],
+  "metric_results": [
+    {
+      "metric_name": "schema_validity_rate",
+      "metric_family": "objective",
+      "value": "1.000000000000000000",
+      "unit": "proportion",
+      "applicable_sample_count": 1,
+      "numerator": "1",
+      "denominator": "1",
+      "calculation_version": "fixture-0.1.0",
+      "warnings": [
+        "Contract fixture metric; not an experimental result."
+      ]
+    }
+  ],
+  "failures": [],
+  "model_configurations": [
+    {
+      "provider": "fictional-provider",
+      "model": "fictional-model",
+      "model_version": "fixture-0",
+      "parameters_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+  ],
+  "prompt_references": [
+    {
+      "role": "financial_analyst",
+      "prompt_version": "fixture-prompt-0.1.0",
+      "prompt_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ],
+  "code_commit_sha": "9843eaf258cbb271b5615a26fa59d51eb8d195f1",
+  "artefact_references": [],
+  "reproducibility_warnings": [
+    "Synthetic contract fixture only.",
+    "No experiment was run and no provider request was made."
+  ]
+}
