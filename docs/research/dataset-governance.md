@@ -1,5 +1,10 @@
 # Dataset governance
 
+Phase 1D-A supersedes the Phase 1C freeze assumptions with the
+[cross-artifact readiness gate](freeze-readiness.md) and reconciled
+[governance integrity invariants](governance-integrity.md). A locally valid
+registry is not sufficient for freeze or release.
+
 Phase 1C adds a governed candidate registry; it does not assemble the pilot.
 Every candidate records provenance, licence/permission, consent, privacy,
 retention, eligibility, lifecycle, annotation state, related-group identifiers,

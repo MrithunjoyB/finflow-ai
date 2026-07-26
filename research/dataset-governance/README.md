@@ -1,4 +1,10 @@
-# Phase 1C dataset governance
+# Dataset governance
+
+Current governance semantics are version `2.0.0`; the transition from Phase 1C
+is recorded in
+`amendments/phase1d-a-governance-hardening.json`. Version `1.0.0` development
+artefacts remain historical evidence but cannot satisfy protected freeze
+readiness.
 
 This directory contains versioned policy infrastructure for candidate-source
 registration, privacy and consent review, human annotation, group-aware

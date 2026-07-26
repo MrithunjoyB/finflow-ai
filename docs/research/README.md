@@ -1,5 +1,15 @@
 # FinFlow research foundation
 
+Phase 1D-A governance hardening is documented in:
+
+- [Cross-artifact freeze readiness](freeze-readiness.md)
+- [Governance integrity invariants](governance-integrity.md)
+- [Governance policy amendments](policy-amendments.md)
+
+The project remains pre-acquisition and pre-registration. These controls are
+engineering evidence, not pilot data or research results. Phase 1D-B remains
+the next phase for real-data quarantine and admission infrastructure.
+
 This directory is the human-readable Phase 1A foundation for **FinFlow:
 Evidence-Grounded, Cost-Aware Routing for Financial Document Analysis**. The
 study is under construction: no benchmark has been generated, no comparative

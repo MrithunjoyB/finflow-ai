@@ -1,5 +1,11 @@
 # Machine-readable research foundation
 
+Phase 1D-A is the pre-acquisition governance-hardening checkpoint. It adds
+versioned global-state validation, executable split/leakage controls, and
+freeze-readiness evidence without changing protocol `0.1.0`, admitting real
+data, or implementing V1-V6. See
+[`docs/research/freeze-readiness.md`](../docs/research/freeze-readiness.md).
+
 Phase 1A establishes research definitions and future runtime contracts without
 changing the audited prototype pipeline.
 

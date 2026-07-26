@@ -1,6 +1,10 @@
 # Annotation handbook
 
-Schema `1.0.0` records task stratum, document type, facts, evidence,
+For pilot/main freeze completeness and full cross-reference rules, see
+[Governance integrity invariants](governance-integrity.md). Calibration outputs
+remain explicitly calibration-only and cannot enter evaluation splits.
+
+Schema `2.0.0` records task stratum, document type, facts, evidence,
 calculations, warnings, risks, ambiguity, unsupported-conclusion boundaries,
 acceptable variations, confidence, and reviewer notes.
 

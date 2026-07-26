@@ -1,5 +1,11 @@
 # Adjudication protocol
 
+Phase 1D-A makes material-disagreement detection part of freeze validation.
+Every material field must be covered by an independent adjudication record, and
+the final gold record requires rationale, identity, confidence, timestamp,
+quality control, and resolvable references. See
+[Governance integrity invariants](governance-integrity.md).
+
 Independent annotations are retained; one annotator's values do not silently
 overwrite another's. Material disagreement includes task or document labels,
 fact presence or value, units or currency, expected warnings, material risks,

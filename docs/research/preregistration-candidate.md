@@ -1,6 +1,13 @@
 # Preregistration candidate
 
-Phase 1C creates snapshot `1.0.0` with status
+Phase 1D-A updates governance policy/schema hashes and records the change in a
+[machine-readable policy amendment](policy-amendments.md). Protocol version
+`0.1.0`, status `draft_pre_registration`, and snapshot status
+`preregistration_candidate` remain unchanged in meaning. No result claim is
+added.
+
+Phase 1C created snapshot `1.0.0`; Phase 1D-A advances its governance references
+in snapshot `1.1.0` with status
 `preregistration_candidate`. It is not preregistered and has no external
 registration reference.
 

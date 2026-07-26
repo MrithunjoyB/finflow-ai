@@ -1,5 +1,11 @@
 # Privacy, consent, licence, and provenance
 
+Consent is evaluated at a recorded timezone-aware timestamp with explicit
+expiry and target-use scope. Unknown expiry is ineligible. The enforceable PII,
+redaction, exclusion, exception, and provider-processing matrix is defined in
+[Governance integrity invariants](governance-integrity.md). Automated screening
+remains an incomplete aid, not human or legal approval.
+
 Every source records title, organisation, stable reference where applicable,
 acquisition date, version, ownership status, fingerprint, provenance notes,
 source-family ID, reviewer, and timestamp. Non-synthetic candidates also

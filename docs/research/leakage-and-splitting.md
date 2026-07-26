@@ -1,5 +1,18 @@
 # Leakage prevention and splitting
 
+Phase 1D-A replaces decorative split fields with a versioned allowed-field
+registry. Every accepted grouping field constrains components; every accepted
+balancing field is measured against an enforced tolerance. Pilot strata are
+validated by the six protocol identities, not count alone.
+
+Leakage identity now binds the registry, eligible set, content fingerprints,
+group identities, assignments, normalisation version, shingle size, threshold,
+algorithm version, exclusions, and screening coverage. Registry creation time
+and audit execution time are distinct. Each leakage dimension reports
+executed/skipped status, inputs, inspection coverage, parameters, findings,
+warnings, and qualified/unqualified status. Missing screening text cannot yield
+an unqualified clean pass.
+
 Splitting is group-first. Before assigning any boundary, the planner joins
 records related by exact document fingerprint, deterministic normalised-text
 fingerprint, token-shingle near-duplicate similarity, entity, template,

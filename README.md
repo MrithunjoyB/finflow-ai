@@ -4,11 +4,11 @@
 
 FinFlow AI Corporation is a task-routed multi-agent finance operations prototype. It accepts financial documents, detects the task type, routes work to relevant AI agents, logs execution traces, evaluates output completeness, and synthesizes a final CFO-style report.
 
-The project is designed for public portfolio review, internship applications, hackathon judging, and startup-style evaluation. It is not a production finance platform yet, but it demonstrates the core architecture behind a traceable agentic AI workflow.
+The project is a research and engineering prototype for review and testing. It is not a production finance platform.
 
 ## Research Rebuild
 
-The professional research study, **FinFlow: Evidence-Grounded, Cost-Aware Routing for Financial Document Analysis**, is under construction. Phase 1A defines the [draft research protocol](research/protocol.json), [research documentation index](docs/research/README.md), [claim ledger](research/claim_ledger.json), and isolated [typed research contracts](finflow_core/). No comparative result has yet been demonstrated, and academic novelty is unverified pending literature review. The audited legacy prototype remains preserved by the `prototype-v1-audited` tag and `archive/prototype-ui` branch.
+The professional research study, **FinFlow: Evidence-Grounded, Cost-Aware Routing for Financial Document Analysis**, remains pre-acquisition and pre-registration. Completed research-foundation milestones are Phase 1A (the [draft protocol](research/protocol.json) and typed contracts), Phase 1B (the provider-free V0 offline harness), Phase 1C (the dataset-governance scaffold), and Phase 1D-A (cross-artifact governance hardening and freeze-readiness validation). No comparative result has been demonstrated, and academic novelty remains unverified pending literature review. Real-data quarantine and admission controls are deferred to Phase 1D-B. The audited legacy prototype remains preserved by the `prototype-v1-audited` tag and `archive/prototype-ui` branch.
 
 ## Problem
 
@@ -25,13 +25,13 @@ The system keeps the 9-agent AI corporation concept while adding runtime routing
 ## Key Features
 
 - PDF, CSV, and TXT financial document upload
-- Demo mode without a Groq API key
+- Demo mode without a provider API key
 - 9-agent AI corporation architecture
 - Runtime task routing
 - Agent trace logging
-- Evaluator agent for output completeness
+- Prototype keyword/completeness evaluator
 - Synthesis/final report agent
-- Premium React/Vite command-center frontend
+- React/Vite command-center frontend
 - Fake sample files for safe demos
 - Pytest coverage for routing, API behavior, tracing, and evaluator checks
 
@@ -93,9 +93,11 @@ The leadership agents always run first in routed mode so the system keeps the st
 
 ## Demo Mode
 
-`DEMO_MODE=true` allows the project to run without a Groq API key. This is useful for recruiters, judges, and reviewers who want to test the interface and API quickly.
+`DEMO_MODE=true` runs without a provider API key.
 
-Live LLM mode requires:
+The code contains adapters for Groq, OpenAI, Anthropic, Gemini, OpenRouter, and Ollama. Adapter presence is not the same as an installed dependency, configured provider, tested integration, or production validation. The checked-in requirements install Groq and the shared HTTP client used by OpenRouter/Ollama; OpenAI, Anthropic, and Gemini need their optional SDKs. Automated tests cover configuration and provider-selection behaviour without making provider calls; they do not establish that every live integration is production-ready.
+
+One possible live configuration is:
 
 ```text
 DEMO_MODE=false
@@ -186,11 +188,7 @@ Use `full_analysis=true` for the complete 9-agent demo. Use `full_analysis=false
     "cofounder": "...",
     "ceo": "...",
     "cfo": "...",
-    "cmo": "...",
-    "cto": "...",
-    "coo": "...",
-    "creative": "...",
-    "hr": "..."
+    "coo": "..."
   },
   "trace": [
     {
@@ -214,7 +212,7 @@ Use `full_analysis=true` for the complete 9-agent demo. Use `full_analysis=false
 }
 ```
 
-Backward-compatible top-level agent keys are also returned: `founder`, `cofounder`, `ceo`, `cfo`, `cmo`, `cto`, `coo`, `creative`, and `hr`.
+Selected agent outputs are also returned as backward-compatible top-level keys. Routed execution returns only the selected/required outputs; `full_analysis=true` selects all nine corporation roles.
 
 ## Sample Files
 
@@ -230,7 +228,7 @@ These files use fake data only and are safe for demos.
 python3 -m pytest
 ```
 
-Tests cover task routing, demo-mode API behavior, trace logging, evaluator output, and backward-compatible endpoints.
+Tests cover task routing, demo-mode API behavior, trace logging, the prototype evaluator output, backward-compatible endpoints, the offline research harness, and governance controls.
 
 Frontend build check:
 
@@ -255,6 +253,7 @@ npm run build
 - No encrypted file storage yet
 - Routing is rule-based
 - Demo mode uses mock AI outputs
+- The legacy evaluator is a keyword/completeness heuristic; it does not verify factual correctness or evidence grounding
 - Financial outputs are informational, not financial, tax, legal, or investment advice
 
 ## Roadmap
@@ -272,4 +271,4 @@ npm run build
 
 ## Portfolio Summary
 
-FinFlow AI Corporation is an internship/hackathon-ready prototype for agentic finance operations. It demonstrates task routing, multi-agent orchestration, traceable execution, evaluator checks, synthesis reporting, and safe demo-mode operation.
+FinFlow AI Corporation is a prototype for studying task routing, multi-agent orchestration, traceable execution, heuristic completeness checks, synthesis reporting, and provider-free demo operation. A full root README rewrite is recommended after Phase 1D-B, when real-data security and admission boundaries have been implemented and verified.
