@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
-import { ArrowLeft, BarChart3, Bot, Braces, Code2, Database, ExternalLink, FileJson, FileSpreadsheet, FileText, Github, Linkedin, Network, Route, Server, Sparkles, TerminalSquare, Workflow } from "lucide-react";
+import { BarChart3, Bot, Braces, Code2, Database, ExternalLink, FileJson, FileSpreadsheet, FileText, Github, Linkedin, Network, Route, Server, Sparkles, TerminalSquare, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Link } from "react-router-dom";
+import MissionPageNav from "../components/MissionPageNav";
 import { GITHUB_URL, LINKEDIN_URL, RESUME_URL } from "../lib/projectLinks";
 
 const BUILDER_VIDEO_URL = "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260411_104032_69319010-2458-492b-b04d-b40a5dfa4482.mp4";
@@ -46,12 +46,7 @@ export default function BuilderProfilePage() {
       <div className="builder-video-glow" />
 
       <main className="builder-cinema-content">
-        <nav className="builder-cinema-nav">
-          <Link className="route-home-link" to="/">
-            <ArrowLeft className="h-4 w-4" /> Back to FinFlow Home
-          </Link>
-          <span className="mission-status-pill">Building AI Workflow Systems</span>
-        </nav>
+        <MissionPageNav className="builder-cinema-nav" rightLabel="Building AI Workflow Systems" />
 
         <section className="builder-cinema-grid">
           <motion.div

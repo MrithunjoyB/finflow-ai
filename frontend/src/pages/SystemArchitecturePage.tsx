@@ -1,8 +1,8 @@
 import { motion } from "framer-motion";
-import { Activity, ArrowLeft, BarChart3, Bot, Brain, ClipboardCheck, FileText, GitBranch, Network, Route, ShieldCheck, Upload } from "lucide-react";
+import { Activity, BarChart3, Bot, Brain, ClipboardCheck, FileText, GitBranch, Network, Route, ShieldCheck, Upload } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import MissionPageNav from "../components/MissionPageNav";
 
 const HLS_URL = "https://stream.mux.com/Aa02T7oM1wH5Mk5EEVDYhbZ1ChcdhRsS2m1NYyx4Ua1g.m3u8";
 
@@ -134,12 +134,7 @@ export default function SystemArchitecturePage() {
       <div className="architecture-grid-glow" />
 
       <main className="architecture-cinema-content">
-        <nav className="architecture-top-nav">
-          <Link className="route-home-link" to="/">
-            <ArrowLeft className="h-4 w-4" /> Back to FinFlow Home
-          </Link>
-          <span className="mission-status-pill">FinFlow AI Corporation</span>
-        </nav>
+        <MissionPageNav className="architecture-top-nav" />
 
         <header className="architecture-hero-copy">
           <p className="eyebrow">AI Corporation Blueprint</p>

@@ -8,6 +8,7 @@ import type { AgentTrace as AgentTraceType } from "../types/api";
 export default function AgentTrace({ trace = [] }: { trace?: AgentTraceType[] }) {
   const [expanded, setExpanded] = useState(false);
   const sectionRef = useRef<HTMLDivElement | null>(null);
+  const traceListId = "agent-trace-scroll-list";
   const completedCount = trace.filter((item) => item.status !== "failed").length;
   const totalDuration = trace.reduce((sum, item) => sum + (item.duration_ms || 0), 0);
 
@@ -43,7 +44,7 @@ export default function AgentTrace({ trace = [] }: { trace?: AgentTraceType[] })
               <h2 className="section-title">Traceable orchestration.</h2>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-white/55">Every agent run is logged with role, status, and execution timing.</p>
             </div>
-            <button className="trace-toggle liquid-glass" onClick={expanded ? collapseTrace : openFullTrace} type="button" aria-expanded={expanded}>
+            <button className="trace-toggle liquid-glass" onClick={expanded ? collapseTrace : openFullTrace} type="button" aria-expanded={expanded} aria-controls={traceListId}>
               {expanded ? "Collapse Trace" : "View Full Trace"}
             </button>
           </div>
@@ -65,7 +66,11 @@ export default function AgentTrace({ trace = [] }: { trace?: AgentTraceType[] })
             )}
             {expanded && trace.length > 0 && (
               <motion.div
+                id={traceListId}
                 className="trace-scroll-list"
+                role="region"
+                aria-label="Scrollable routed agent execution trace"
+                tabIndex={0}
                 initial={{ opacity: 0, y: -10, filter: "blur(8px)" }}
                 animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                 exit={{ opacity: 0, y: -10, filter: "blur(8px)" }}

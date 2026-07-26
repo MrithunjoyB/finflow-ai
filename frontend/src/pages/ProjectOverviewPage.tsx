@@ -1,7 +1,8 @@
 import { motion } from "framer-motion";
-import { Activity, ArrowLeft, BarChart3, Bot, ClipboardCheck, FileText, Gauge, Sparkles } from "lucide-react";
+import { Activity, BarChart3, Bot, ClipboardCheck, FileText, Gauge, Sparkles } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
+import MissionPageNav from "../components/MissionPageNav";
 
 const OVERVIEW_VIDEO_URL = "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260604_125109_19424216-4e2a-4560-b9f2-f1b5f6eb2c2e.mp4";
 
@@ -116,12 +117,7 @@ export default function ProjectOverviewPage() {
         animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
         transition={{ duration: 0.55, ease: "easeOut" }}
       >
-        <nav className="project-brief-nav">
-          <Link className="route-home-link" to="/">
-            <ArrowLeft className="h-4 w-4" /> Back to FinFlow Home
-          </Link>
-          <span className="mission-status-pill">FinFlow AI Corporation</span>
-        </nav>
+        <MissionPageNav className="project-brief-nav" />
 
         <section className="project-brief-hero" aria-label="Project overview mission brief">
           <p className="eyebrow">Mission Brief</p>
