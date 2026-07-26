@@ -6,7 +6,8 @@ import pytest
 from finflow_core.contracts import ContractValidationError
 from finflow_core.dataset_contracts import load_governance_registry
 from finflow_experiments.dataset_card import render_dataset_card
-from finflow_experiments.freeze_readiness import evaluate_freeze_readiness
+from finflow_experiments.freeze_readiness import build_verified_freeze_context
+from phase1d_a1_helpers import assume_manifest_code_provenance
 
 
 PHASE1C = Path(__file__).parent / "fixtures" / "research" / "phase1c"
@@ -29,21 +30,22 @@ def test_development_card_permits_and_preserves_unresolved_information():
 
 def test_frozen_card_without_readiness_evidence_fails():
     registry = load_governance_registry(READY / "registry.json")
-    with pytest.raises(ContractValidationError, match="readiness evidence"):
+    with pytest.raises(ContractValidationError, match="VerifiedFreezeContext"):
         render_dataset_card(registry, mode="frozen")
 
 
-def test_frozen_card_contains_exact_supporting_hashes_and_coverage():
-    registry = load_governance_registry(READY / "registry.json")
-    report = evaluate_freeze_readiness(
-        READY / "freeze-readiness-manifest.json"
+def test_frozen_card_contains_exact_supporting_hashes_and_coverage(monkeypatch):
+    manifest = READY / "freeze-readiness-manifest.json"
+    assume_manifest_code_provenance(monkeypatch, manifest)
+    context = build_verified_freeze_context(
+        manifest
     )
     card = render_dataset_card(
-        registry,
         mode="frozen",
-        readiness_report=report,
+        verified_context=context,
     )
 
+    report = context.readiness_report
     assert report.readiness_digest in card
     assert report.evaluated_artifact_hashes["leakage_audit"] in card
     assert "Leakage coverage: 1" in card

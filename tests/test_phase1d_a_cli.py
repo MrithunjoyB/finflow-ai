@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from finflow_experiments.cli import main
+from phase1d_a1_helpers import assume_manifest_code_provenance
 
 
 ROOT = Path(__file__).parent / "fixtures" / "research"
@@ -23,7 +24,10 @@ def test_help_lists_freeze_readiness():
     assert "freeze-readiness" in completed.stdout
 
 
-def test_freeze_readiness_cli_accepts_complete_bundle(capsys):
+def test_freeze_readiness_cli_accepts_complete_bundle(capsys, monkeypatch):
+    assume_manifest_code_provenance(
+        monkeypatch, READY / "freeze-readiness-manifest.json"
+    )
     code = main(
         [
             "freeze-readiness",
@@ -85,7 +89,10 @@ def test_qualified_leakage_is_not_unconditional_cli_success(
     assert result["ok"] is False
 
 
-def test_dataset_card_cli_modes(tmp_path, capsys):
+def test_dataset_card_cli_modes(tmp_path, capsys, monkeypatch):
+    assume_manifest_code_provenance(
+        monkeypatch, READY / "freeze-readiness-manifest.json"
+    )
     development = tmp_path / "development.md"
     code = main(
         [
@@ -125,8 +132,8 @@ def test_dataset_card_cli_modes(tmp_path, capsys):
             str(frozen),
             "--mode",
             "frozen",
-            "--readiness-report",
-            str(report_path),
+            "--manifest",
+            str(READY / "freeze-readiness-manifest.json"),
             "--json",
         ]
     )

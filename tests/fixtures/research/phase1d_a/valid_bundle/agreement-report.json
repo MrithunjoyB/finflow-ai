@@ -1,10 +1,148 @@
 {
-  "annotation_bundle_sha256": "27925906a76ed2b521307b0b2fd950b3ec27935deaf1d49e9fb08d31ed20c612",
+  "annotation_bundle_sha256": "49cdd6925ba01c406395d3582655dd5a458f1822374e0feefb490ad7d2b31460",
   "bundle_id": "phase1d-a-ready-bundle",
-  "calibration_only": false,
-  "covered_record_ids": [
+  "calculation_version": "1.0.0",
+  "generated_at": "2026-07-26T06:30:00+00:00",
+  "lifecycle_class": "engineering_fixture",
+  "metrics": [
+    {
+      "applicable_field": "task_stratum",
+      "calculation_version": "1.0.0",
+      "exclusions": [],
+      "metric": "exact_agreement",
+      "sample_count": 1,
+      "value": "1",
+      "warnings": []
+    },
+    {
+      "applicable_field": "task_stratum",
+      "calculation_version": "1.0.0",
+      "exclusions": [],
+      "metric": "cohens_kappa",
+      "sample_count": 1,
+      "value": null,
+      "warnings": [
+        "all ratings occupy one category; Cohen's kappa is undefined"
+      ]
+    },
+    {
+      "applicable_field": "document_type",
+      "calculation_version": "1.0.0",
+      "exclusions": [],
+      "metric": "exact_agreement",
+      "sample_count": 1,
+      "value": "1",
+      "warnings": []
+    },
+    {
+      "applicable_field": "evidence_references",
+      "calculation_version": "1.0.0",
+      "exclusions": [],
+      "metric": "set_precision",
+      "sample_count": 1,
+      "value": "1",
+      "warnings": []
+    },
+    {
+      "applicable_field": "expected_warnings",
+      "calculation_version": "1.0.0",
+      "exclusions": [],
+      "metric": "set_precision",
+      "sample_count": 1,
+      "value": "1",
+      "warnings": []
+    },
+    {
+      "applicable_field": "evidence_references",
+      "calculation_version": "1.0.0",
+      "exclusions": [],
+      "metric": "set_recall",
+      "sample_count": 1,
+      "value": "1",
+      "warnings": []
+    },
+    {
+      "applicable_field": "expected_warnings",
+      "calculation_version": "1.0.0",
+      "exclusions": [],
+      "metric": "set_recall",
+      "sample_count": 1,
+      "value": "1",
+      "warnings": []
+    },
+    {
+      "applicable_field": "evidence_references",
+      "calculation_version": "1.0.0",
+      "exclusions": [],
+      "metric": "set_f1",
+      "sample_count": 1,
+      "value": "1",
+      "warnings": []
+    },
+    {
+      "applicable_field": "expected_warnings",
+      "calculation_version": "1.0.0",
+      "exclusions": [],
+      "metric": "set_f1",
+      "sample_count": 1,
+      "value": "1",
+      "warnings": []
+    },
+    {
+      "applicable_field": "canonical_facts.numeric_value",
+      "calculation_version": "1.0.0",
+      "exclusions": [],
+      "metric": "within_tolerance_agreement",
+      "sample_count": 1,
+      "value": "1",
+      "warnings": []
+    },
+    {
+      "applicable_field": "canonical_facts.numeric_value",
+      "calculation_version": "1.0.0",
+      "exclusions": [],
+      "metric": "mean_absolute_difference",
+      "sample_count": 1,
+      "value": "0",
+      "warnings": []
+    },
+    {
+      "applicable_field": "canonical_facts.numeric_value",
+      "calculation_version": "1.0.0",
+      "exclusions": [],
+      "metric": "mean_relative_difference",
+      "sample_count": 1,
+      "value": "0",
+      "warnings": []
+    },
+    {
+      "applicable_field": "material_fields",
+      "calculation_version": "1.0.0",
+      "exclusions": [],
+      "metric": "disagreement_count",
+      "sample_count": 1,
+      "value": "0",
+      "warnings": []
+    },
+    {
+      "applicable_field": "canonical_facts.numeric_value",
+      "calculation_version": "1.0.0",
+      "exclusions": [],
+      "metric": "field_missingness_count",
+      "sample_count": 1,
+      "value": "0",
+      "warnings": []
+    }
+  ],
+  "record_pair_count": 1,
+  "report_digest": "d25e3621ceccc5e945aae3b1dbb57c4dad67714a02d40e77e91c87b8ec9c103d",
+  "report_id": "agreement-d25e3621ceccc5e9",
+  "schema_version": "2.0.0",
+  "synthetic_simulation": true,
+  "target_record_ids": [
     "phase1d-a-ready-001"
   ],
-  "metric_count": 1,
-  "schema_version": "2.0.0"
+  "warnings": [
+    "Agreement from fixtures or calibration is process evidence, not a research result."
+  ]
 }

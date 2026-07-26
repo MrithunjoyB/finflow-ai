@@ -1,0 +1,50 @@
+{
+  "amendment_id": "phase1d-a1-evidence-binding",
+  "amendment_version": "1.0.0",
+  "status": "implemented_pre_acquisition",
+  "recorded_at": "2026-07-26T00:00:00+00:00",
+  "previous_versions": {
+    "governance_schema": "2.0.0",
+    "lifecycle_policy": "2.0.0",
+    "privacy_policy": "2.0.0",
+    "licence_policy": "2.0.0",
+    "annotation_schema": "2.0.0",
+    "split_policy": "2.0.0",
+    "split_field_registry": "version_string_only",
+    "freeze_manifest": "1.0.0",
+    "readiness_report": "1.0.0"
+  },
+  "new_versions": {
+    "governance_schema": "3.0.0",
+    "lifecycle_policy": "3.0.0",
+    "privacy_policy": "3.0.0",
+    "licence_policy": "3.0.0",
+    "annotation_schema": "3.0.0",
+    "split_policy": "3.0.0",
+    "split_field_registry": "3.0.0",
+    "freeze_manifest": "2.0.0",
+    "readiness_report": "2.0.0"
+  },
+  "changed_invariants": [
+    "complete leakage results equal strict typed recomputation",
+    "read-once verified freeze context binds parsed bytes and hashes",
+    "exact target use and target record set govern readiness",
+    "persistent lifecycle lineage binds origin and complete history",
+    "same-record adjudication and gold resolution binding",
+    "protected reassignment requires prior assignment evidence",
+    "split allocation targets and all assignment inputs are executable",
+    "typed policy, agreement, amendment, and split-field semantics",
+    "supporting evidence predates evaluation",
+    "runtime code provenance is clean and digest-bound",
+    "frozen cards consume verified context and release mode is disabled"
+  ],
+  "reason": "Independent adversarial review showed that locally valid Phase 1D-A artefacts could still combine into globally invalid ready decisions or stale frozen cards.",
+  "compatibility_impact": "Phase 1D-A 2.0.0 governance remains historical development evidence. Freeze readiness now requires evidence-bound 3.0.0 governance and policy artefacts plus manifest/report 2.0.0.",
+  "migrated_fixtures": [
+    "tests/fixtures/research/phase1d_a/valid_bundle"
+  ],
+  "protocol_impact": "Research protocol 0.1.0 remains unchanged and draft_pre_registration.",
+  "preregistration_impact": "Governance references are updated; status remains preregistration_candidate and no result claim is added.",
+  "real_data_admitted": false,
+  "research_results_added": false
+}

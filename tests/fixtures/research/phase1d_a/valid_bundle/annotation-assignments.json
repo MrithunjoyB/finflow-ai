@@ -1,7 +1,7 @@
 {
   "assignments": [
     {
-      "annotation_schema_version": "2.0.0",
+      "annotation_schema_version": "3.0.0",
       "annotation_status": "frozen",
       "annotator_id": "fixture-annotator-a",
       "assigned_at": "2026-07-26T04:00:00+00:00",
@@ -12,7 +12,7 @@
       "record_id": "phase1d-a-ready-001"
     },
     {
-      "annotation_schema_version": "2.0.0",
+      "annotation_schema_version": "3.0.0",
       "annotation_status": "frozen",
       "annotator_id": "fixture-annotator-b",
       "assigned_at": "2026-07-26T04:00:00+00:00",
@@ -23,5 +23,5 @@
       "record_id": "phase1d-a-ready-001"
     }
   ],
-  "schema_version": "2.0.0"
+  "schema_version": "3.0.0"
 }

@@ -67,9 +67,8 @@ def test_balance_report_contains_all_required_fields():
 
 def test_related_entity_and_template_group_never_crosses_a_boundary():
     registry = load_governance_registry(ROOT / "leakage-registry.json")
-    assignments, _ = plan_split(registry, load_split_policy(POLICY))
-
-    assert len({item.assigned_split for item in assignments}) == 1
+    with pytest.raises(ContractValidationError, match="infeasible"):
+        plan_split(registry, load_split_policy(POLICY))
 
 
 def test_calibration_cannot_enter_final_evaluation():

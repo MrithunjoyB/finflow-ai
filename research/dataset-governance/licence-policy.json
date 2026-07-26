@@ -1,5 +1,5 @@
 {
-  "policy_version": "2.0.0",
+  "policy_version": "3.0.0",
   "status": "development",
   "required_non_synthetic_fields": [
     "source identifier and title",
@@ -24,5 +24,26 @@
   "public_source_rule": "Public availability does not by itself establish a licence or permission to redistribute.",
   "private_source_rule": "Private documents also require explicit consent and privacy approval.",
   "acquisition_rule": "No scraping or document acquisition occurs until terms, licence, provenance, and ethical use are verified.",
-  "fixture_rule": "Project-generated synthetic fixtures are labelled and cannot become pilot or main-study evidence by relabelling."
+  "fixture_rule": "Project-generated synthetic fixtures are labelled and cannot become pilot or main-study evidence by relabelling.",
+  "target_use_rules": {
+    "governance_freeze_simulation": {
+      "analysis_required": true,
+      "redistribution_required": false,
+      "annotation_publication_required": false,
+      "provider_processing_required": false
+    },
+    "pilot_benchmark_evaluation": {
+      "analysis_required": true,
+      "redistribution_required": false,
+      "annotation_publication_required": false,
+      "provider_processing_required": false
+    },
+    "main_benchmark_evaluation": {
+      "analysis_required": true,
+      "redistribution_required": false,
+      "annotation_publication_required": false,
+      "provider_processing_required": false
+    }
+  },
+  "policy_semantics_sha256": "1549ce15a8e2681ad704a00df6ca1f22bfc1dc484a2b5896b7c847488dda306f"
 }

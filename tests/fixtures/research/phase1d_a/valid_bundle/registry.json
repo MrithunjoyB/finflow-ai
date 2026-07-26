@@ -8,22 +8,23 @@
   "dataset_name": "phase1d-a-synthetic-freeze-simulation",
   "dataset_version": "1.0.0",
   "intended_uses": [
-    "exercise Phase 1D-A cross-artifact controls with fictional metadata"
+    "governance_freeze_simulation"
   ],
   "known_biases": [
     "authored to cover the successful validation path"
   ],
   "lifecycle_classes": [
-    "main_benchmark"
+    "engineering_fixture"
   ],
   "limitations": [
     "structural readiness does not admit this fixture as benchmark evidence"
   ],
   "maintainer_role": "FinFlow test fixture steward",
   "prohibited_uses": [
-    "pilot or main-study evidence",
-    "research result claims",
-    "production financial decisions"
+    "pilot_benchmark_evaluation",
+    "main_benchmark_evaluation",
+    "research_result_claims",
+    "production_financial_decisions"
   ],
   "records": [
     {
@@ -40,7 +41,7 @@
         "expiration_date": null,
         "permitted_research_uses": [],
         "prohibited_uses": [
-          "represent as real financial evidence"
+          "real_financial_evidence"
         ],
         "reviewed_at": "2026-07-26T00:30:00+00:00",
         "reviewer_id": "fixture-consent-reviewer"
@@ -51,11 +52,11 @@
       "exclusion_reasons": [],
       "generator_family_id": "phase1d-a-generator",
       "language": "en",
-      "lifecycle_class": "main_benchmark",
+      "lifecycle_class": "engineering_fixture",
       "lifecycle_transitions": [],
       "media_type": "text/plain",
       "normalised_text_fingerprint": "9b2fc3dbf78ef9e651cafe7cdf50909e30c6e3b4f9f5b10fcec979d9e7063ecf",
-      "origin_lifecycle_class": "main_benchmark",
+      "origin_lifecycle_class": "engineering_fixture",
       "privacy_review": {
         "approved_exception": null,
         "data_classification": "synthetic",
@@ -119,7 +120,7 @@
           "actor_id": "fixture-data-steward",
           "amendment_id": null,
           "from_state": "candidate",
-          "policy_version": "2.0.0",
+          "policy_version": "3.0.0",
           "reason": "engineering fixture records the candidate to privacy_reviewed gate",
           "reviewer_id": "fixture-governance-reviewer",
           "supporting_artifact_reference": "fixture:phase1d-a-valid-bundle",
@@ -130,7 +131,7 @@
           "actor_id": "fixture-data-steward",
           "amendment_id": null,
           "from_state": "privacy_reviewed",
-          "policy_version": "2.0.0",
+          "policy_version": "3.0.0",
           "reason": "engineering fixture records the privacy_reviewed to eligible gate",
           "reviewer_id": "fixture-governance-reviewer",
           "supporting_artifact_reference": "fixture:phase1d-a-valid-bundle",
@@ -141,7 +142,7 @@
           "actor_id": "fixture-data-steward",
           "amendment_id": null,
           "from_state": "eligible",
-          "policy_version": "2.0.0",
+          "policy_version": "3.0.0",
           "reason": "engineering fixture records the eligible to assigned gate",
           "reviewer_id": "fixture-governance-reviewer",
           "supporting_artifact_reference": "fixture:phase1d-a-valid-bundle",
@@ -152,7 +153,7 @@
           "actor_id": "fixture-data-steward",
           "amendment_id": null,
           "from_state": "assigned",
-          "policy_version": "2.0.0",
+          "policy_version": "3.0.0",
           "reason": "engineering fixture records the assigned to independently_annotated gate",
           "reviewer_id": "fixture-governance-reviewer",
           "supporting_artifact_reference": "fixture:phase1d-a-valid-bundle",
@@ -163,7 +164,7 @@
           "actor_id": "fixture-data-steward",
           "amendment_id": null,
           "from_state": "independently_annotated",
-          "policy_version": "2.0.0",
+          "policy_version": "3.0.0",
           "reason": "engineering fixture records the independently_annotated to quality_checked gate",
           "reviewer_id": "fixture-governance-reviewer",
           "supporting_artifact_reference": "fixture:phase1d-a-valid-bundle",
@@ -174,7 +175,7 @@
           "actor_id": "fixture-data-steward",
           "amendment_id": null,
           "from_state": "quality_checked",
-          "policy_version": "2.0.0",
+          "policy_version": "3.0.0",
           "reason": "engineering fixture records the quality_checked to frozen gate",
           "reviewer_id": "fixture-governance-reviewer",
           "supporting_artifact_reference": "fixture:phase1d-a-valid-bundle",
@@ -188,7 +189,7 @@
     "must remain labelled as fictional engineering metadata"
   ],
   "retention_policy": "Retain with engineering tests; no real data exists.",
-  "schema_version": "2.0.0",
+  "schema_version": "3.0.0",
   "status": "frozen",
   "unresolved_fields": [],
   "version_history": [

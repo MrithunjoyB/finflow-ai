@@ -1,5 +1,5 @@
 {
-  "schema_version": "2.0.0",
+  "schema_version": "3.0.0",
   "status": "development",
   "ground_truth_policy": "Canonical facts require deterministic or human verification against source evidence; model-only answers are not ground truth.",
   "unknown_value_policy": "Unknown values remain null or explicitly unknown and are never imputed.",
@@ -77,6 +77,8 @@
     "recorded schema version",
     "complete evidence, fact, source-fact, calculation, warning, material-risk, and unsupported-conclusion reference resolution",
     "agreement-report coverage for every frozen record",
-    "final gold annotation and quality-control approval"
-  ]
+    "final gold annotation and quality-control approval",
+    "same-record adjudication identity and digest binding for every resolved disagreement"
+  ],
+  "policy_semantics_sha256": "b39722faec08e04a76e309b7affba6b59f777e308fcb3be8404770896926ea53"
 }

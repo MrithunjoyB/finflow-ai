@@ -31,7 +31,7 @@ def test_preregistration_candidate_hashes_and_protocol_identity_are_exact():
     ).hexdigest()
     assert snapshot.protocol_version == "0.1.0"
     assert result["protocol_status"] == "draft_pre_registration"
-    assert len(result["checked_references"]) == 6
+    assert len(result["checked_references"]) == 7
 
 
 def test_exact_hypotheses_variants_pilot_and_candidate_status():

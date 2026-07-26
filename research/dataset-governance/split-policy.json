@@ -1,5 +1,5 @@
 {
-  "policy_version": "2.0.0",
+  "policy_version": "3.0.0",
   "allowed_lifecycle_classes": [
     "pilot_benchmark"
   ],
@@ -43,7 +43,7 @@
   "leakage_threshold": "0.80",
   "amendment_process": "Create a new semantic policy version, stable amendment ID, rationale, affected record list, prior assignments, replacement assignments, authorising reviewer, and timestamp.",
   "amendment_id": null,
-  "field_registry_version": "2.0.0",
+  "field_registry_version": "3.0.0",
   "balance_tolerance": "1",
   "required_pilot_strata": [
     "revenue_performance",
@@ -56,5 +56,7 @@
   "amendment_reason": null,
   "amendment_reviewer_id": null,
   "amendment_timestamp": null,
-  "previous_assignment_sha256": null
+  "previous_assignment_sha256": null,
+  "previous_policy_version": null,
+  "changed_assignment_record_ids": []
 }

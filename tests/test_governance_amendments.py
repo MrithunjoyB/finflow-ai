@@ -12,11 +12,15 @@ def load(path):
 
 
 def test_governance_semantic_changes_are_versioned():
-    assert load(GOVERNANCE / "lifecycle-policy.json")["policy_version"] == "2.0.0"
-    assert load(GOVERNANCE / "privacy-policy.json")["policy_version"] == "2.0.0"
-    assert load(GOVERNANCE / "licence-policy.json")["policy_version"] == "2.0.0"
-    assert load(GOVERNANCE / "annotation-schema.json")["schema_version"] == "2.0.0"
-    assert load(GOVERNANCE / "split-policy.json")["policy_version"] == "2.0.0"
+    assert load(GOVERNANCE / "lifecycle-policy.json")["policy_version"] == "3.0.0"
+    assert load(GOVERNANCE / "privacy-policy.json")["policy_version"] == "3.0.0"
+    assert load(GOVERNANCE / "licence-policy.json")["policy_version"] == "3.0.0"
+    assert load(GOVERNANCE / "annotation-schema.json")["schema_version"] == "3.0.0"
+    assert load(GOVERNANCE / "split-policy.json")["policy_version"] == "3.0.0"
+    assert (
+        load(GOVERNANCE / "split-field-registry.json")["registry_version"]
+        == "3.0.0"
+    )
 
 
 def test_amendment_records_old_new_versions_and_compatibility():
@@ -33,6 +37,13 @@ def test_amendment_records_old_new_versions_and_compatibility():
     assert "historical development evidence" in amendment["compatibility_impact"]
     assert amendment["real_data_admitted"] is False
     assert amendment["research_results_added"] is False
+    correction = load(
+        GOVERNANCE
+        / "amendments"
+        / "phase1d-a1-evidence-binding.json"
+    )
+    assert correction["previous_versions"]["lifecycle_policy"] == "2.0.0"
+    assert correction["new_versions"]["lifecycle_policy"] == "3.0.0"
 
 
 def test_protocol_remains_unamended_draft_and_preregistration_remains_candidate():
@@ -60,6 +71,7 @@ def test_preregistration_hashes_reference_hardened_policies():
         "licence-policy.json",
         "lifecycle-policy.json",
         "privacy-policy.json",
+        "split-field-registry.json",
     ):
         reference = f"research/dataset-governance/{name}"
         assert policy_hashes[reference] == hashlib.sha256(

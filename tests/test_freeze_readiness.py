@@ -6,6 +6,7 @@ from pathlib import Path
 from finflow_experiments.freeze_readiness import (
     evaluate_freeze_readiness,
 )
+from phase1d_a1_helpers import assume_manifest_code_provenance
 
 
 READY = (
@@ -25,7 +26,8 @@ def _absolute_manifest():
     return payload
 
 
-def test_complete_synthetic_artifact_graph_is_ready_and_deterministic():
+def test_complete_synthetic_artifact_graph_is_ready_and_deterministic(monkeypatch):
+    assume_manifest_code_provenance(monkeypatch, MANIFEST)
     first = evaluate_freeze_readiness(MANIFEST)
     second = evaluate_freeze_readiness(MANIFEST)
 
@@ -33,7 +35,7 @@ def test_complete_synthetic_artifact_graph_is_ready_and_deterministic():
     assert not first.blocking_reasons
     assert first.readiness_digest == second.readiness_digest
     assert first.report_id == second.report_id
-    assert first.coverage["verified_artifact_count"] == 16
+    assert first.coverage["verified_artifact_count"] == 18
 
 
 def test_missing_artifact_returns_incomplete(tmp_path):

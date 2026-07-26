@@ -1,0 +1,27 @@
+{
+  "amendment_id": "phase1d-a1-evidence-binding",
+  "dataset_id": "phase1d-a-synthetic-freeze-simulation",
+  "dataset_version": "1.0.0",
+  "lineage_mode": "synthetic_simulation",
+  "previous_registry_sha256": null,
+  "records": [
+    {
+      "changed_fields": [
+        "initial synthetic simulation fixture"
+      ],
+      "immutable_origin_sha256": "781d74d417caabf5983762e7ea4e3cbd6b221d59bf07b0de5526949bef26a88d",
+      "lifecycle_history_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "policy_version": "3.0.0",
+      "previous_record_sha256": null,
+      "reason": "Explicitly simulated lineage; no historical governance is claimed.",
+      "record_id": "phase1d-a-ready-001",
+      "record_version": "1.0.0-simulated",
+      "recorded_at": "2026-07-26T06:15:00+00:00",
+      "reviewer": "fixture-governance-reviewer",
+      "workflow_history_sha256": "144db941dcde6ac9af706bf8a06a79a093fb7899409e609df3ceb25a82bb187e"
+    }
+  ],
+  "registry_sha256": "390fe8af1198ba94aaf40971d61193e91ecf2dd3089959d7790e2fb4ec5578fc",
+  "registry_version": "3.0.0",
+  "schema_version": "1.0.0"
+}

@@ -1,6 +1,6 @@
 {
   "allowed_lifecycle_classes": [
-    "main_benchmark"
+    "engineering_fixture"
   ],
   "amendment_id": null,
   "amendment_process": "Version and document any protected reassignment.",
@@ -16,8 +16,9 @@
     "entity_group",
     "template_family"
   ],
+  "changed_assignment_record_ids": [],
   "deterministic_algorithm_version": "2.0.0",
-  "field_registry_version": "2.0.0",
+  "field_registry_version": "3.0.0",
   "grouping_fields": [
     "document_fingerprint",
     "normalised_text_fingerprint",
@@ -31,8 +32,9 @@
     "translation_group_id"
   ],
   "leakage_threshold": "0.80",
-  "policy_version": "2.0.0",
+  "policy_version": "3.0.0",
   "previous_assignment_sha256": null,
+  "previous_policy_version": null,
   "protected_holdout_rules": [
     "Engineering-only fixture verifies protected assignment controls."
   ],

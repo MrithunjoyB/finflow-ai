@@ -90,6 +90,34 @@ def test_timezone_naive_evaluation_is_rejected():
         )
 
 
+def test_equivalent_offset_instants_have_identical_expiry_outcome():
+    payload = private_data()
+    payload["records"][0]["consent_record"]["expiration_date"] = "2026-07-26"
+    registry = governance_registry_from_dict(payload)
+    before_expiry = (
+        datetime.fromisoformat("2026-07-27T00:30:00+01:00"),
+        datetime.fromisoformat("2026-07-26T19:00:00-04:30"),
+    )
+    for instant in before_expiry:
+        validate_governance_registry_at(
+            registry,
+            evaluated_at=instant,
+            intended_use="main_benchmark_evaluation",
+        )
+
+    after_expiry = (
+        datetime.fromisoformat("2026-07-27T01:30:00+01:00"),
+        datetime.fromisoformat("2026-07-26T20:00:00-04:30"),
+    )
+    for instant in after_expiry:
+        with pytest.raises(ContractValidationError, match="expired"):
+            validate_governance_registry_at(
+                registry,
+                evaluated_at=instant,
+                intended_use="main_benchmark_evaluation",
+            )
+
+
 def test_confirmed_pii_requires_redaction_or_formal_exception():
     payload = private_data()
     payload["records"][0]["privacy_review"].update(

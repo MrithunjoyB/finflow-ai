@@ -8,11 +8,12 @@
     "near_duplicate_threshold=0.80"
   ],
   "algorithm_version": "2.0.0",
-  "assignments_sha256": "9e559b4377f2070ffae79699f69090b10e9769ebd51c8a1fe91ba94e88aa3c22",
-  "audit_digest": "0810ca9121b21ce5b10ebeeb7b2a4aa411fe1b956cbf26339429af313aea6539",
-  "audit_id": "leakage-0810ca9121b21ce5",
+  "assignments_sha256": "d59694c23fb7f418d99ed291bd5f8aab636eee3217a9ec390ab335a55e03b385",
+  "audit_digest": "835519788a2042fa9275309711fa0727505adaa69bee777380208b62e408646f",
+  "audit_id": "leakage-835519788a2042fa",
   "content_fingerprints_sha256": "bf96757a43a17d035dafe5ad8c61fd38658d736d66f8efa7fbfb028a7606373d",
   "coverage_ratio": "1",
+  "dataset_id": "phase1d-a-synthetic-freeze-simulation",
   "dataset_version": "1.0.0",
   "dimensions": [
     {
@@ -142,7 +143,7 @@
   "passed": true,
   "qualification_status": "unqualified_pass",
   "registry_created_at": "2026-07-26T00:00:00+00:00",
-  "registry_sha256": "6ce978a8486f4bf37dd4feeac2d943102bfad06ee451172c8b2a43925e8bfdec",
+  "registry_sha256": "a171dfd5d8f93fcdfcfac187d218f13831920d4005a7efa61a8b6357428d337a",
   "reporting_period_leakage": [],
   "severity": "none",
   "shingle_size": 3,

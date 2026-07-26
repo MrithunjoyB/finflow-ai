@@ -61,11 +61,11 @@ def test_declared_grouping_field_changes_execution_constraints():
 
     grouped_policy = policy_data()
     grouped_policy["grouping_fields"] = ["entity_group_id"]
-    grouped, _ = plan_split(
-        registry,
-        split_policy_from_dict(grouped_policy),
-    )
-    assert len({item.assigned_split for item in grouped}) == 1
+    with pytest.raises(ContractValidationError, match="infeasible"):
+        plan_split(
+            registry,
+            split_policy_from_dict(grouped_policy),
+        )
 
     independent_policy = policy_data()
     independent_policy["grouping_fields"] = ["document_fingerprint"]
@@ -122,7 +122,10 @@ def test_balance_tolerance_is_recorded_and_enforced():
     payload["balance_tolerance"] = "0"
     payload["grouping_fields"] = ["entity_group_id"]
 
-    with pytest.raises(ContractValidationError, match="balance tolerance"):
+    with pytest.raises(
+        ContractValidationError,
+        match="balance tolerance|allocation is infeasible",
+    ):
         plan_split(registry, split_policy_from_dict(payload))
 
 

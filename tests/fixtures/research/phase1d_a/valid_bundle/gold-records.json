@@ -2,8 +2,11 @@
   "gold_records": [
     {
       "acceptable_answer_boundaries": [
-        "state only the fictional USD 100 value"
+        "USD 100",
+        "USD 100.00"
       ],
+      "adjudication_digest": null,
+      "adjudication_id": null,
       "adjudication_rationale": null,
       "adjudication_status": "not_required",
       "agreement_metrics": [
@@ -18,7 +21,7 @@
         }
       ],
       "ambiguity_notes": [],
-      "annotation_version": "2.0.0",
+      "annotation_version": "3.0.0",
       "annotator_ids": [
         "fixture-annotator-a",
         "fixture-annotator-b"
@@ -41,6 +44,7 @@
           "verification_method": "human_fixture_review"
         }
       ],
+      "document_type": "fictional_summary",
       "evidence_references": [
         {
           "document_id": "phase1d-a-ready-001",
@@ -72,6 +76,7 @@
       ],
       "quality_checked": true,
       "record_id": "phase1d-a-ready-001",
+      "resolved_fields": [],
       "task_stratum": "revenue_performance",
       "unsupported_conclusion_boundaries": [
         {
@@ -88,5 +93,5 @@
       ]
     }
   ],
-  "schema_version": "2.0.0"
+  "schema_version": "3.0.0"
 }

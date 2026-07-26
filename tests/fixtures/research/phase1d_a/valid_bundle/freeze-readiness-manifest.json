@@ -2,55 +2,59 @@
   "artifacts": {
     "adjudications": {
       "path": "adjudications.json",
-      "sha256": "8fcbe2c713571574de2373ff0a60d558c4da777e097786af01a6402cd72a5c61"
+      "sha256": "b66bded8bceddd025ca01eb633f276aec58fd922afb0547227ed871a83f525ca"
     },
     "agreement_report": {
       "path": "agreement-report.json",
-      "sha256": "44caafa1105abae3d30e1e5e08f577ef4cdcfe863af922b8843dd83381618f4a"
+      "sha256": "14249c12d3c4664b6a11d8cad102087c2a64c16c37ed177a9aa75e27123416cd"
     },
     "annotation_assignments": {
       "path": "annotation-assignments.json",
-      "sha256": "0cc2a7af53abf055579fbff3914034e87306cad4c90d1eec5dd9ddd6f95ef2a8"
+      "sha256": "c100a6268d81dd1c813b097c2e9e8e4cc08746c0599e6fd397ffdab658e56ffe"
     },
     "annotation_bundle": {
       "path": "annotation-bundle.json",
-      "sha256": "27925906a76ed2b521307b0b2fd950b3ec27935deaf1d49e9fb08d31ed20c612"
+      "sha256": "49cdd6925ba01c406395d3582655dd5a458f1822374e0feefb490ad7d2b31460"
     },
     "annotation_schema": {
       "path": "../../../../../research/dataset-governance/annotation-schema.json",
-      "sha256": "4c073c4afb87504df6900ebb7a639b0ab50b0d01fd7ea403c8985dc2177ebd9c"
+      "sha256": "6aa576bcf6e69e456c05ac8c0235da3ecc657434c3cd70b0bd302b1dfe2004a0"
     },
     "gold_records": {
       "path": "gold-records.json",
-      "sha256": "fc3c789f645973be6ced37b70d0435e60c2a5deadff62c5684c5246d002476e4"
+      "sha256": "e4f09a4c076011c4ed4da77071fd63c0a198caf6bdf33e3a7c747d82ef9d1a0e"
     },
     "governance_amendment": {
-      "path": "../../../../../research/dataset-governance/amendments/phase1d-a-governance-hardening.json",
-      "sha256": "9f08412cdef120c84e64c40c8b52cc0c6ab36863163a25b747ae46ec8f59ca40"
+      "path": "../../../../../research/dataset-governance/amendments/phase1d-a1-evidence-binding.json",
+      "sha256": "1e7af074ede0a60db864c15ca8af7bb34db8d1b8d3f86cd666fa661dd0b26284"
     },
     "governance_registry": {
       "path": "registry.json",
-      "sha256": "d98df23cd6443e3435e03f44414115dc4dfcd90a93df7bc20d5db95d17c47b57"
+      "sha256": "390fe8af1198ba94aaf40971d61193e91ecf2dd3089959d7790e2fb4ec5578fc"
     },
     "leakage_audit": {
       "path": "leakage-audit.json",
-      "sha256": "84da3a99c7fab52979902a2eb81e1c441d9342854cd0a025f2e0f169e669e265"
+      "sha256": "41a1467fd13ce5806e7b346e42cf0b618378ba12f0731e828fcebdbebec06687"
     },
     "licence_policy": {
       "path": "../../../../../research/dataset-governance/licence-policy.json",
-      "sha256": "be2cf56681378e9b73e239e5f741e4750cc91d7d2c58ef39c43353bb41faf396"
+      "sha256": "938fdc8c9156f5bb8561f112b64201a417deec69b7527a0c431a647661c45490"
+    },
+    "lifecycle_lineage": {
+      "path": "lifecycle-lineage.json",
+      "sha256": "f24e8f35c948545de6b1a9ddb7e6f1cb6ef64dfa52c8889fc5843cdf9edfc342"
     },
     "lifecycle_policy": {
       "path": "../../../../../research/dataset-governance/lifecycle-policy.json",
-      "sha256": "5112d8a0e4dacccf85e7bc1aae26ce9bc77f80d004a73744e0bcc19ffeccca7d"
+      "sha256": "a986b7dd521de51df4cf74bd8b76d6e69a8a4a1b05e3e2ca814c8181ea6baf57"
     },
     "preregistration": {
       "path": "preregistration-candidate.json",
-      "sha256": "fbe0f41686ac9008dfc037e721768d0e42e966d10a956107460b14d5fff57ebe"
+      "sha256": "1ac5444d8ea2a48f69981b31c54aa00d322bdbc9d1f59e23c7b1e2614306b06e"
     },
     "privacy_policy": {
       "path": "../../../../../research/dataset-governance/privacy-policy.json",
-      "sha256": "be2ee19376f6e448d426207b177f05c3af1a613f13e56f7719fcf8525322583d"
+      "sha256": "de2267d0a58c5f68a17094e1f8b7dac3d4e061e715aaee0eb99d8de8869f20b3"
     },
     "protocol": {
       "path": "../../../../../research/protocol.json",
@@ -58,18 +62,32 @@
     },
     "split_assignments": {
       "path": "split-assignments.json",
-      "sha256": "d0f5133694d550ede5c7f6587697935d6310f3d853391c1e3bd1514cbbbb3adc"
+      "sha256": "a95163b9ff360dc3eab54fd5c1dc45bb451d760b3511676c5cf35c660ad57580"
+    },
+    "split_field_registry": {
+      "path": "../../../../../research/dataset-governance/split-field-registry.json",
+      "sha256": "73022372767268158060e77231f483b0c00a96663b29e6399f323cf350b81dd7"
     },
     "split_policy": {
       "path": "split-policy.json",
-      "sha256": "2a67ddb525ff60990885aff5ef255e3b26498294a357ef948ff5a443a4d024a8"
+      "sha256": "3d03936fba09a76a7889ef7e69a32a31d790b67ccb7893e6cd607f89b22d0f54"
     }
   },
+  "code_commit_sha": "3b0eb6174ce4e89f6480ce7e2d118b4f918b04d8",
   "engineering_test_only": true,
   "evaluation_timestamp": "2026-07-26T12:00:00+00:00",
-  "schema_version": "1.0.0",
+  "load_bearing_source_sha256": "dee918451813852c32feafce86d658c57761bd778a5387908c2132c6f7e49eb6",
+  "preregistration_status": "preregistration_candidate",
+  "protocol_status": "draft_pre_registration",
+  "protocol_version": "0.1.0",
+  "requested_card_mode": "frozen",
+  "schema_version": "2.0.0",
   "target_dataset_id": "phase1d-a-synthetic-freeze-simulation",
   "target_dataset_version": "1.0.0",
-  "target_lifecycle": "main_benchmark",
-  "target_use": "main_benchmark_evaluation"
+  "target_lifecycle": "engineering_fixture",
+  "target_mode": "synthetic_simulation",
+  "target_record_ids": [
+    "phase1d-a-ready-001"
+  ],
+  "target_use": "governance_freeze_simulation"
 }

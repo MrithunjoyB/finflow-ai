@@ -1,8 +1,8 @@
 {
   "amendment_policy": "Before the pilot, material changes require a protocol or policy version increment and rationale. After pilot freeze, exclusions and replacements require a versioned amendment preserving prior assignments. After main-study start, outcome, exclusion, variant, or analysis changes cannot be represented as preregistered.",
   "annotation_schema_reference": "research/dataset-governance/annotation-schema.json",
-  "annotation_schema_sha256": "4c073c4afb87504df6900ebb7a639b0ab50b0d01fd7ea403c8985dc2177ebd9c",
-  "annotation_schema_version": "2.0.0",
+  "annotation_schema_sha256": "6aa576bcf6e69e456c05ac8c0235da3ecc657434c3cd70b0bd302b1dfe2004a0",
+  "annotation_schema_version": "3.0.0",
   "blockers": [
     "literature review incomplete",
     "actual pilot dataset not acquired",
@@ -18,11 +18,12 @@
   ],
   "creation_timestamp": "2026-07-26T00:00:00+00:00",
   "dataset_policy_hashes": [
-    "research/dataset-governance/licence-policy.json:be2cf56681378e9b73e239e5f741e4750cc91d7d2c58ef39c43353bb41faf396",
-    "research/dataset-governance/lifecycle-policy.json:5112d8a0e4dacccf85e7bc1aae26ce9bc77f80d004a73744e0bcc19ffeccca7d",
-    "research/dataset-governance/privacy-policy.json:be2ee19376f6e448d426207b177f05c3af1a613f13e56f7719fcf8525322583d"
+    "research/dataset-governance/lifecycle-policy.json:a986b7dd521de51df4cf74bd8b76d6e69a8a4a1b05e3e2ca814c8181ea6baf57",
+    "research/dataset-governance/privacy-policy.json:de2267d0a58c5f68a17094e1f8b7dac3d4e061e715aaee0eb99d8de8869f20b3",
+    "research/dataset-governance/licence-policy.json:938fdc8c9156f5bb8561f112b64201a417deec69b7527a0c431a647661c45490",
+    "research/dataset-governance/split-field-registry.json:73022372767268158060e77231f483b0c00a96663b29e6399f323cf350b81dd7"
   ],
-  "dataset_policy_version": "2.0.0",
+  "dataset_policy_version": "3.0.0",
   "exclusions": [
     "records failing licence, consent, privacy, redaction, provenance, or quality-control eligibility",
     "engineering fixtures and annotation calibration records from comparative evaluation",
@@ -74,8 +75,8 @@
   "result_claims": [],
   "snapshot_version": "1.1.0",
   "split_policy_reference": "tests/fixtures/research/phase1d_a/valid_bundle/split-policy.json",
-  "split_policy_sha256": "2a67ddb525ff60990885aff5ef255e3b26498294a357ef948ff5a443a4d024a8",
-  "split_policy_version": "2.0.0",
+  "split_policy_sha256": "3d03936fba09a76a7889ef7e69a32a31d790b67ccb7893e6cd607f89b22d0f54",
+  "split_policy_version": "3.0.0",
   "statistical_plan": [
     "pilot paired descriptive differences, bootstrap confidence intervals, effect sizes, routing confusion matrices, failure summaries, metric distributions, and applicable inter-rater agreement",
     "main-study paired bootstrap confidence intervals, appropriate paired permutation or non-parametric tests, effect sizes, multiple-comparison correction, and justified non-inferiority analysis",

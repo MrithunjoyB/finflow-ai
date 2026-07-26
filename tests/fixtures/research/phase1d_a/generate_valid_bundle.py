@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import subprocess
 import sys
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -21,9 +22,12 @@ from finflow_core.dataset_contracts import (
 )
 from finflow_core.text_normalization import normalised_text_sha256
 from finflow_experiments.leakage import audit_leakage
+from finflow_experiments.annotation import agreement_report
+from finflow_experiments.evidence_contracts import canonical_sha256
+from finflow_experiments.freeze_readiness import _source_tree_digest
 from finflow_experiments.splits import (
+    assignment_set_digest,
     plan_split,
-    split_plan_to_dict,
 )
 
 
@@ -58,7 +62,7 @@ def _workflow_transition(
         "actor_id": "fixture-data-steward",
         "reviewer_id": "fixture-governance-reviewer",
         "timestamp": timestamp,
-        "policy_version": "2.0.0",
+        "policy_version": "3.0.0",
         "supporting_artifact_reference": "fixture:phase1d-a-valid-bundle",
         "amendment_id": None,
     }
@@ -88,19 +92,18 @@ def main() -> None:
         "2026-07-26T06:00:00+00:00",
     ]
     registry_payload = {
-        "schema_version": "2.0.0",
+        "schema_version": "3.0.0",
         "dataset_name": "phase1d-a-synthetic-freeze-simulation",
         "dataset_version": "1.0.0",
         "status": "frozen",
-        "lifecycle_classes": ["main_benchmark"],
+        "lifecycle_classes": ["engineering_fixture"],
         "created_at": "2026-07-26T00:00:00+00:00",
-        "intended_uses": [
-            "exercise Phase 1D-A cross-artifact controls with fictional metadata"
-        ],
+        "intended_uses": ["governance_freeze_simulation"],
         "prohibited_uses": [
-            "pilot or main-study evidence",
-            "research result claims",
-            "production financial decisions",
+            "pilot_benchmark_evaluation",
+            "main_benchmark_evaluation",
+            "research_result_claims",
+            "production_financial_decisions",
         ],
         "maintainer_role": "FinFlow test fixture steward",
         "annotation_process": "Two fictional blind independent annotations.",
@@ -121,8 +124,8 @@ def main() -> None:
         "records": [
             {
                 "candidate_id": "phase1d-a-ready-001",
-                "lifecycle_class": "main_benchmark",
-                "origin_lifecycle_class": "main_benchmark",
+                "lifecycle_class": "engineering_fixture",
+                "origin_lifecycle_class": "engineering_fixture",
                 "proposed_stratum": "revenue_performance",
                 "source_provenance": {
                     "source_id": "source-phase1d-a-ready-001",
@@ -153,7 +156,7 @@ def main() -> None:
                     "consent_scope": "project-generated fictional metadata",
                     "consent_authority": "FinFlow engineering test policy",
                     "permitted_research_uses": [],
-                    "prohibited_uses": ["represent as real financial evidence"],
+                    "prohibited_uses": ["real_financial_evidence"],
                     "expiration_date": None,
                     "evidence_reference": None,
                     "reviewer_id": "fixture-consent-reviewer",
@@ -258,7 +261,7 @@ def main() -> None:
             {
                 "assignment_id": assignment_id,
                 "record_id": "phase1d-a-ready-001",
-                "annotation_schema_version": "2.0.0",
+                "annotation_schema_version": "3.0.0",
                 "annotator_id": annotator,
                 "assigned_at": "2026-07-26T04:00:00+00:00",
                 "completed_at": "2026-07-26T05:00:00+00:00",
@@ -274,7 +277,7 @@ def main() -> None:
                 "annotation_id": f"annotation-ready-{suffix}",
                 "assignment_id": assignment_id,
                 "record_id": "phase1d-a-ready-001",
-                "annotation_schema_version": "2.0.0",
+                "annotation_schema_version": "3.0.0",
                 "annotator_id": annotator,
                 "task_stratum": "revenue_performance",
                 "document_type": "fictional_summary",
@@ -301,19 +304,18 @@ def main() -> None:
     gold = {
         "record_id": "phase1d-a-ready-001",
         "task_stratum": "revenue_performance",
+        "document_type": "fictional_summary",
         "canonical_facts": [deepcopy(fact)],
         "evidence_references": [gold_evidence],
         "expected_calculations": [],
         "expected_warnings": [deepcopy(warning)],
         "material_risks": [],
-        "acceptable_answer_boundaries": [
-            "state only the fictional USD 100 value"
-        ],
+        "acceptable_answer_boundaries": ["USD 100", "USD 100.00"],
         "prohibited_unsupported_conclusions": [
             "do not infer a real company or result"
         ],
         "ambiguity_notes": [],
-        "annotation_version": "2.0.0",
+        "annotation_version": "3.0.0",
         "annotator_ids": ["fixture-annotator-a", "fixture-annotator-b"],
         "adjudication_status": "not_required",
         "final_adjudicator_id": None,
@@ -333,11 +335,14 @@ def main() -> None:
         "adjudication_rationale": None,
         "material_risk_references": [],
         "unsupported_conclusion_boundaries": [deepcopy(boundary)],
+        "adjudication_id": None,
+        "adjudication_digest": None,
+        "resolved_fields": [],
     }
     bundle_payload = {
-        "schema_version": "2.0.0",
+        "schema_version": "3.0.0",
         "bundle_id": "phase1d-a-ready-bundle",
-        "lifecycle_class": "main_benchmark",
+        "lifecycle_class": "engineering_fixture",
         "assignments": assignments,
         "annotations": annotations,
         "adjudications": [],
@@ -350,7 +355,7 @@ def main() -> None:
     _write(
         assignments_path,
         {
-            "schema_version": "2.0.0",
+            "schema_version": "3.0.0",
             "assignments": dataset_contract_to_dict(bundle.assignments),
         },
     )
@@ -358,7 +363,7 @@ def main() -> None:
     _write(
         adjudications_path,
         {
-            "schema_version": "2.0.0",
+            "schema_version": "3.0.0",
             "adjudications": dataset_contract_to_dict(bundle.adjudications),
         },
     )
@@ -366,26 +371,34 @@ def main() -> None:
     _write(
         gold_path,
         {
-            "schema_version": "2.0.0",
+            "schema_version": "3.0.0",
             "gold_records": dataset_contract_to_dict(bundle.gold_annotations),
         },
     )
     agreement_path = OUTPUT / "agreement-report.json"
-    _write(
-        agreement_path,
-        {
-            "schema_version": "2.0.0",
-            "bundle_id": bundle.bundle_id,
-            "annotation_bundle_sha256": _sha(bundle_path),
-            "covered_record_ids": ["phase1d-a-ready-001"],
-            "metric_count": 1,
-            "calibration_only": False,
-        },
+    recomputed_agreement = agreement_report(bundle)
+    agreement_stable = {
+        "schema_version": "2.0.0",
+        "bundle_id": bundle.bundle_id,
+        "annotation_bundle_sha256": _sha(bundle_path),
+        "target_record_ids": ["phase1d-a-ready-001"],
+        "generated_at": "2026-07-26T06:30:00+00:00",
+        "calculation_version": "1.0.0",
+        "lifecycle_class": "engineering_fixture",
+        "synthetic_simulation": True,
+        "record_pair_count": recomputed_agreement["record_pair_count"],
+        "metrics": dataset_contract_to_dict(recomputed_agreement["metrics"]),
+        "warnings": list(recomputed_agreement["warnings"]),
+    }
+    agreement_stable["report_digest"] = canonical_sha256(agreement_stable)
+    agreement_stable["report_id"] = (
+        "agreement-" + agreement_stable["report_digest"][:16]
     )
+    _write(agreement_path, agreement_stable)
 
     split_policy_payload = {
-        "policy_version": "2.0.0",
-        "allowed_lifecycle_classes": ["main_benchmark"],
+        "policy_version": "3.0.0",
+        "allowed_lifecycle_classes": ["engineering_fixture"],
         "split_allocations": [
             {
                 "split_label": "fixture_protected",
@@ -423,13 +436,15 @@ def main() -> None:
         "leakage_threshold": "0.80",
         "amendment_process": "Version and document any protected reassignment.",
         "amendment_id": None,
-        "field_registry_version": "2.0.0",
+        "field_registry_version": "3.0.0",
         "balance_tolerance": "0",
         "required_pilot_strata": [],
         "amendment_reason": None,
         "amendment_reviewer_id": None,
         "amendment_timestamp": None,
         "previous_assignment_sha256": None,
+        "previous_policy_version": None,
+        "changed_assignment_record_ids": [],
     }
     split_policy = split_policy_from_dict(split_policy_payload)
     split_policy_path = OUTPUT / "split-policy.json"
@@ -438,7 +453,23 @@ def main() -> None:
     split_assignments_path = OUTPUT / "split-assignments.json"
     _write(
         split_assignments_path,
-        split_plan_to_dict(split_assignments, split_report),
+        {
+            "schema_version": "3.0.0",
+            "dataset_id": registry.dataset_name,
+            "dataset_version": registry.dataset_version,
+            "policy_version": split_policy.policy_version,
+            "field_registry_version": split_policy.field_registry_version,
+            "algorithm_version": split_policy.deterministic_algorithm_version,
+            "generated_at": "2026-07-26T07:00:00+00:00",
+            "target_record_ids": [
+                item.record_id for item in split_assignments
+            ],
+            "assignment_set_sha256": assignment_set_digest(
+                split_assignments
+            ),
+            "assignments": dataset_contract_to_dict(split_assignments),
+            "balance_report": dataset_contract_to_dict(split_report),
+        },
     )
     leakage = audit_leakage(
         registry,
@@ -455,6 +486,12 @@ def main() -> None:
             encoding="utf-8"
         )
     )
+    preregistration["dataset_policy_version"] = "3.0.0"
+    preregistration["annotation_schema_version"] = "3.0.0"
+    preregistration["annotation_schema_sha256"] = _sha(
+        canonical / "annotation-schema.json"
+    )
+    preregistration["split_policy_version"] = "3.0.0"
     preregistration["split_policy_reference"] = (
         "tests/fixtures/research/phase1d_a/valid_bundle/split-policy.json"
     )
@@ -467,15 +504,17 @@ def main() -> None:
         "privacy_policy": canonical / "privacy-policy.json",
         "licence_policy": canonical / "licence-policy.json",
         "annotation_schema": canonical / "annotation-schema.json",
+        "split_field_registry": canonical / "split-field-registry.json",
         "governance_amendment": (
             canonical
             / "amendments"
-            / "phase1d-a-governance-hardening.json"
+            / "phase1d-a1-evidence-binding.json"
         ),
         "protocol": ROOT / "research" / "protocol.json",
     }
     local_artifacts = {
         "governance_registry": registry_path,
+        "lifecycle_lineage": OUTPUT / "lifecycle-lineage.json",
         "annotation_assignments": assignments_path,
         "annotation_bundle": bundle_path,
         "adjudications": adjudications_path,
@@ -486,15 +525,104 @@ def main() -> None:
         "leakage_audit": leakage_path,
         "preregistration": preregistration_path,
     }
+    record_payload = registry_payload["records"][0]
+    _write(
+        OUTPUT / "lifecycle-lineage.json",
+        {
+            "schema_version": "1.0.0",
+            "dataset_id": registry.dataset_name,
+            "dataset_version": registry.dataset_version,
+            "registry_version": registry.schema_version,
+            "registry_sha256": _sha(registry_path),
+            "lineage_mode": "synthetic_simulation",
+            "previous_registry_sha256": None,
+            "amendment_id": "phase1d-a1-evidence-binding",
+            "records": [
+                {
+                    "record_id": record_payload["candidate_id"],
+                    "record_version": "1.0.0-simulated",
+                    "previous_record_sha256": None,
+                    "immutable_origin_sha256": canonical_sha256(
+                        {
+                            "record_id": record_payload["candidate_id"],
+                            "origin_lifecycle_class": record_payload[
+                                "origin_lifecycle_class"
+                            ],
+                            "source_id": record_payload[
+                                "source_provenance"
+                            ]["source_id"],
+                            "source_fingerprint": record_payload[
+                                "source_provenance"
+                            ]["source_fingerprint"],
+                            "document_fingerprint": record_payload[
+                                "document_fingerprint"
+                            ],
+                        }
+                    ),
+                    "lifecycle_history_sha256": canonical_sha256(
+                        record_payload["lifecycle_transitions"]
+                    ),
+                    "workflow_history_sha256": canonical_sha256(
+                        {
+                            "states": record_payload["workflow_history"],
+                            "transitions": record_payload[
+                                "workflow_transition_records"
+                            ],
+                        }
+                    ),
+                    "changed_fields": ["initial synthetic simulation fixture"],
+                    "reviewer": "fixture-governance-reviewer",
+                    "reason": "Explicitly simulated lineage; no historical governance is claimed.",
+                    "recorded_at": "2026-07-26T06:15:00+00:00",
+                    "policy_version": "3.0.0",
+                }
+            ],
+        },
+    )
+    preregistration = json.loads(
+        preregistration_path.read_text(encoding="utf-8")
+    )
+    preregistration["dataset_policy_hashes"] = [
+        f"research/dataset-governance/{name}:{_sha(canonical / name)}"
+        for name in (
+            "lifecycle-policy.json",
+            "privacy-policy.json",
+            "licence-policy.json",
+            "split-field-registry.json",
+        )
+    ]
+    _write(preregistration_path, preregistration)
     all_artifacts = {**external_artifacts, **local_artifacts}
     manifest = {
-        "schema_version": "1.0.0",
+        "schema_version": "2.0.0",
         "target_dataset_id": registry.dataset_name,
         "target_dataset_version": registry.dataset_version,
-        "target_lifecycle": "main_benchmark",
-        "target_use": "main_benchmark_evaluation",
+        "target_lifecycle": "engineering_fixture",
+        "target_use": "governance_freeze_simulation",
+        "target_record_ids": ["phase1d-a-ready-001"],
+        "target_mode": "synthetic_simulation",
+        "requested_card_mode": "frozen",
         "evaluation_timestamp": EVALUATED_AT,
         "engineering_test_only": True,
+        "protocol_version": "0.1.0",
+        "protocol_status": "draft_pre_registration",
+        "preregistration_status": "preregistration_candidate",
+        "code_commit_sha": subprocess.run(
+            [
+                "git",
+                "log",
+                "-1",
+                "--format=%H",
+                "--",
+                "finflow_core",
+                "finflow_experiments",
+            ],
+            cwd=ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip(),
+        "load_bearing_source_sha256": _source_tree_digest(ROOT),
         "artifacts": {
             name: {
                 "path": _relative(path),

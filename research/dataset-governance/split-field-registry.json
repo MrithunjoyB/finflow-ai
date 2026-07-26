@@ -1,0 +1,183 @@
+{
+  "schema_version": "3.0.0",
+  "registry_version": "3.0.0",
+  "fields": [
+    {
+      "field_id": "stratum",
+      "value_type": "string",
+      "extraction_source": "CandidateDatasetRecord.proposed_stratum",
+      "behaviour": "balancing",
+      "missing_value_policy": "reject",
+      "unknown_value_policy": "reject",
+      "protected_boundary_relevance": true,
+      "algorithm_compatibility": ["2.0.0"],
+      "semantic_version": "1.0.0"
+    },
+    {
+      "field_id": "media_type",
+      "value_type": "string",
+      "extraction_source": "CandidateDatasetRecord.media_type",
+      "behaviour": "balancing",
+      "missing_value_policy": "reject",
+      "unknown_value_policy": "reject",
+      "protected_boundary_relevance": false,
+      "algorithm_compatibility": ["2.0.0"],
+      "semantic_version": "1.0.0"
+    },
+    {
+      "field_id": "source_type",
+      "value_type": "string",
+      "extraction_source": "CandidateDatasetRecord.source_provenance.source_type",
+      "behaviour": "balancing",
+      "missing_value_policy": "reject",
+      "unknown_value_policy": "reject",
+      "protected_boundary_relevance": false,
+      "algorithm_compatibility": ["2.0.0"],
+      "semantic_version": "1.0.0"
+    },
+    {
+      "field_id": "data_classification",
+      "value_type": "enum",
+      "extraction_source": "CandidateDatasetRecord.privacy_review.data_classification",
+      "behaviour": "balancing",
+      "missing_value_policy": "reject",
+      "unknown_value_policy": "reject",
+      "protected_boundary_relevance": true,
+      "algorithm_compatibility": ["2.0.0"],
+      "semantic_version": "1.0.0"
+    },
+    {
+      "field_id": "entity_group",
+      "value_type": "nullable_string",
+      "extraction_source": "CandidateDatasetRecord.entity_group_id",
+      "behaviour": "balancing",
+      "missing_value_policy": "use __not_applicable__",
+      "unknown_value_policy": "use __unknown__ and block protected freeze",
+      "protected_boundary_relevance": true,
+      "algorithm_compatibility": ["2.0.0"],
+      "semantic_version": "1.0.0"
+    },
+    {
+      "field_id": "template_family",
+      "value_type": "nullable_string",
+      "extraction_source": "CandidateDatasetRecord.template_family_id",
+      "behaviour": "balancing",
+      "missing_value_policy": "use __not_applicable__",
+      "unknown_value_policy": "use __unknown__ and block protected freeze",
+      "protected_boundary_relevance": true,
+      "algorithm_compatibility": ["2.0.0"],
+      "semantic_version": "1.0.0"
+    },
+    {
+      "field_id": "document_fingerprint",
+      "value_type": "sha256",
+      "extraction_source": "CandidateDatasetRecord.document_fingerprint",
+      "behaviour": "grouping",
+      "missing_value_policy": "reject",
+      "unknown_value_policy": "reject",
+      "protected_boundary_relevance": true,
+      "algorithm_compatibility": ["2.0.0"],
+      "semantic_version": "1.0.0"
+    },
+    {
+      "field_id": "normalised_text_fingerprint",
+      "value_type": "sha256",
+      "extraction_source": "CandidateDatasetRecord.normalised_text_fingerprint",
+      "behaviour": "grouping",
+      "missing_value_policy": "reject",
+      "unknown_value_policy": "reject",
+      "protected_boundary_relevance": true,
+      "algorithm_compatibility": ["2.0.0"],
+      "semantic_version": "1.0.0"
+    },
+    {
+      "field_id": "near_duplicate_text",
+      "value_type": "nullable_string",
+      "extraction_source": "CandidateDatasetRecord.screening_text",
+      "behaviour": "grouping",
+      "missing_value_policy": "qualify leakage and block protected freeze",
+      "unknown_value_policy": "qualify leakage and block protected freeze",
+      "protected_boundary_relevance": true,
+      "algorithm_compatibility": ["2.0.0"],
+      "semantic_version": "1.0.0"
+    },
+    {
+      "field_id": "entity_group_id",
+      "value_type": "nullable_string",
+      "extraction_source": "CandidateDatasetRecord.entity_group_id",
+      "behaviour": "grouping",
+      "missing_value_policy": "not applicable only when declared",
+      "unknown_value_policy": "block protected freeze",
+      "protected_boundary_relevance": true,
+      "algorithm_compatibility": ["2.0.0"],
+      "semantic_version": "1.0.0"
+    },
+    {
+      "field_id": "template_family_id",
+      "value_type": "nullable_string",
+      "extraction_source": "CandidateDatasetRecord.template_family_id",
+      "behaviour": "grouping",
+      "missing_value_policy": "not applicable only when declared",
+      "unknown_value_policy": "block protected freeze",
+      "protected_boundary_relevance": true,
+      "algorithm_compatibility": ["2.0.0"],
+      "semantic_version": "1.0.0"
+    },
+    {
+      "field_id": "source_family_id",
+      "value_type": "nullable_string",
+      "extraction_source": "CandidateDatasetRecord.source_provenance.source_family_id",
+      "behaviour": "grouping",
+      "missing_value_policy": "not applicable only when declared",
+      "unknown_value_policy": "block protected freeze",
+      "protected_boundary_relevance": true,
+      "algorithm_compatibility": ["2.0.0"],
+      "semantic_version": "1.0.0"
+    },
+    {
+      "field_id": "underlying_record_id",
+      "value_type": "nullable_string",
+      "extraction_source": "CandidateDatasetRecord.underlying_record_id",
+      "behaviour": "grouping",
+      "missing_value_policy": "not applicable only when declared",
+      "unknown_value_policy": "block protected freeze",
+      "protected_boundary_relevance": true,
+      "algorithm_compatibility": ["2.0.0"],
+      "semantic_version": "1.0.0"
+    },
+    {
+      "field_id": "reporting_period_with_entity",
+      "value_type": "nullable_composite",
+      "extraction_source": "CandidateDatasetRecord.entity_group_id + reporting_period",
+      "behaviour": "grouping",
+      "missing_value_policy": "not applicable only when both components are absent",
+      "unknown_value_policy": "block protected freeze",
+      "protected_boundary_relevance": true,
+      "algorithm_compatibility": ["2.0.0"],
+      "semantic_version": "1.0.0"
+    },
+    {
+      "field_id": "generator_family_id",
+      "value_type": "nullable_string",
+      "extraction_source": "CandidateDatasetRecord.generator_family_id",
+      "behaviour": "grouping",
+      "missing_value_policy": "not applicable for non-generated records",
+      "unknown_value_policy": "block synthetic protected freeze",
+      "protected_boundary_relevance": true,
+      "algorithm_compatibility": ["2.0.0"],
+      "semantic_version": "1.0.0"
+    },
+    {
+      "field_id": "translation_group_id",
+      "value_type": "nullable_string",
+      "extraction_source": "CandidateDatasetRecord.translation_group_id",
+      "behaviour": "grouping",
+      "missing_value_policy": "not applicable for untranslated originals",
+      "unknown_value_policy": "block protected freeze",
+      "protected_boundary_relevance": true,
+      "algorithm_compatibility": ["2.0.0"],
+      "semantic_version": "1.0.0"
+    }
+  ],
+  "registry_semantics_sha256": "e47318ab5ce5bd05259afcd9b7e5d67bf5f01b9ec77da02eff1cd2c8fdbf1df7"
+}

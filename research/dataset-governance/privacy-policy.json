@@ -1,5 +1,5 @@
 {
-  "policy_version": "2.0.0",
+  "policy_version": "3.0.0",
   "status": "development",
   "screening_categories": [
     "direct identifiers",
@@ -25,9 +25,15 @@
     "exception": "An exception is invalid without authority, rationale, reviewer identity, timezone-aware approval timestamp, policy version, and an explicit provider-processing decision."
   },
   "consent_evaluation_rule": "Required consent is evaluated at a recorded timezone-aware review or freeze timestamp. Granted status, non-expired explicit expiry, and exact target-use scope are required; unknown expiry is conservatively ineligible.",
+  "consent_expiry_policy": "Date-only consent expiry is interpreted as the exclusive start of the following UTC day. Eligibility comparisons convert the evaluation instant to UTC, so equivalent instants with different offsets behave identically.",
   "provider_processing_rule": "Provider-processing permission is an explicit boolean and is never inferred from general analysis permission.",
+  "exception_authority_roles": [
+    "privacy_governance_lead",
+    "research_data_protection_reviewer"
+  ],
   "retention_rule": "Each candidate records a retention policy and, where applicable, a deletion deadline.",
   "withdrawal_rule": "Withdrawn records leave all split pools; audit metadata is retained only to the extent legally and ethically permitted.",
   "committed_data_rule": "No real sensitive document or private consent document is committed. Governance fixtures contain safe metadata references only.",
-  "legal_disclaimer": "Automated checks and this policy do not replace qualified privacy, legal, or information-security review."
+  "legal_disclaimer": "Automated checks and this policy do not replace qualified privacy, legal, or information-security review.",
+  "policy_semantics_sha256": "da050d4cca187e806d45b4af8bd182f3d0ea3ec8cddb3a1708865234496fa2ac"
 }
