@@ -1,5 +1,5 @@
 {
-  "policy_version": "1.0.0",
+  "policy_version": "2.0.0",
   "allowed_lifecycle_classes": [
     "pilot_benchmark"
   ],
@@ -33,7 +33,7 @@
     "translation_group_id"
   ],
   "random_seed": 104729,
-  "deterministic_algorithm_version": "1.0.0",
+  "deterministic_algorithm_version": "2.0.0",
   "protected_holdout_rules": [
     "Freeze exactly 10 records in each of six strata before comparative V1-V5 execution.",
     "Do not inspect pilot outputs for prompt or router tuning.",
@@ -42,5 +42,19 @@
   ],
   "leakage_threshold": "0.80",
   "amendment_process": "Create a new semantic policy version, stable amendment ID, rationale, affected record list, prior assignments, replacement assignments, authorising reviewer, and timestamp.",
-  "amendment_id": null
+  "amendment_id": null,
+  "field_registry_version": "2.0.0",
+  "balance_tolerance": "1",
+  "required_pilot_strata": [
+    "revenue_performance",
+    "expense_cost_control",
+    "invoice_payables",
+    "cashflow_liquidity",
+    "marketing_finance",
+    "mixed_ambiguous"
+  ],
+  "amendment_reason": null,
+  "amendment_reviewer_id": null,
+  "amendment_timestamp": null,
+  "previous_assignment_sha256": null
 }

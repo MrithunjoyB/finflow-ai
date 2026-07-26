@@ -1,5 +1,5 @@
 {
-  "policy_version": "1.0.0",
+  "policy_version": "2.0.0",
   "status": "development",
   "required_non_synthetic_fields": [
     "source identifier and title",
@@ -20,7 +20,7 @@
   },
   "derivative_work_rule": "Derivative-work status is recorded independently where relevant.",
   "citation_rule": "Citation requirements are recorded even when redistribution is prohibited.",
-  "eligibility_rule": "Non-synthetic records without an explicit analysis basis are ineligible.",
+  "eligibility_rule": "Non-synthetic records without an explicit analysis basis are ineligible; the analysis, redistribution, and annotation-publication decisions remain independently enforceable at freeze.",
   "public_source_rule": "Public availability does not by itself establish a licence or permission to redistribute.",
   "private_source_rule": "Private documents also require explicit consent and privacy approval.",
   "acquisition_rule": "No scraping or document acquisition occurs until terms, licence, provenance, and ethical use are verified.",

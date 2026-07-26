@@ -4,12 +4,20 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
-from typing import Iterable, Tuple
+from typing import Iterable, Optional, Tuple
 
+from finflow_core.contracts import ContractValidationError
 from finflow_core.dataset_contracts import (
+    CandidateDatasetRecord,
+    ConsentStatus,
+    EligibilityStatus,
     GovernanceRegistry,
     LifecycleClass,
+    PresenceStatus,
+    RedactionStatus,
+    ReviewDecision,
     load_governance_registry,
 )
 
@@ -48,9 +56,104 @@ def screen_privacy_text(text: str) -> PrivacyScreeningResult:
     )
 
 
-def validate_governance(path: Path) -> GovernanceRegistry:
+def validate_consent_at(
+    record: CandidateDatasetRecord,
+    evaluated_at: datetime,
+    intended_use: str,
+) -> None:
+    """Evaluate consent at a recorded instant without consulting wall-clock time."""
+    if evaluated_at.tzinfo is None or evaluated_at.utcoffset() is None:
+        raise ContractValidationError(
+            "governance evaluation timestamp must be timezone-aware"
+        )
+    consent = record.consent_record
+    if not consent.consent_required:
+        return
+    if consent.consent_status is not ConsentStatus.GRANTED:
+        raise ContractValidationError(
+            f"record {record.candidate_id} consent status blocks eligibility"
+        )
+    if consent.expiration_date is None:
+        raise ContractValidationError(
+            f"record {record.candidate_id} required consent has unknown expiry"
+        )
+    if evaluated_at.date() > consent.expiration_date:
+        raise ContractValidationError(
+            f"record {record.candidate_id} consent expired before evaluation"
+        )
+    if intended_use not in consent.permitted_research_uses:
+        raise ContractValidationError(
+            f"record {record.candidate_id} consent scope does not cover target use"
+        )
+    if intended_use in consent.prohibited_uses:
+        raise ContractValidationError(
+            f"record {record.candidate_id} consent prohibits target use"
+        )
+
+
+def validate_privacy_eligibility(record: CandidateDatasetRecord) -> None:
+    review = record.privacy_review
+    if record.eligibility_status is not EligibilityStatus.ELIGIBLE:
+        return
+    if review.decision is not ReviewDecision.APPROVED:
+        raise ContractValidationError(
+            f"record {record.candidate_id} lacks privacy approval"
+        )
+    if (
+        review.pii_presence is PresenceStatus.UNKNOWN
+        or review.sensitive_financial_information_presence
+        is PresenceStatus.UNKNOWN
+    ):
+        raise ContractValidationError(
+            f"record {record.candidate_id} has unresolved privacy presence"
+        )
+    sensitive = (
+        review.pii_presence
+        in (PresenceStatus.SUSPECTED, PresenceStatus.CONFIRMED)
+        or review.sensitive_financial_information_presence
+        in (PresenceStatus.SUSPECTED, PresenceStatus.CONFIRMED)
+    )
+    redacted = (
+        review.redaction_required
+        and review.redaction_status is RedactionStatus.COMPLETED
+    )
+    if sensitive and not (redacted or review.approved_exception is not None):
+        raise ContractValidationError(
+            f"record {record.candidate_id} sensitive content lacks redaction "
+            "or an approved exception"
+        )
+
+
+def validate_governance_registry_at(
+    registry: GovernanceRegistry,
+    *,
+    evaluated_at: datetime,
+    intended_use: str,
+) -> GovernanceRegistry:
+    if evaluated_at.tzinfo is None or evaluated_at.utcoffset() is None:
+        raise ContractValidationError(
+            "governance evaluation timestamp must be timezone-aware"
+        )
+    for record in registry.records:
+        if record.eligibility_status is EligibilityStatus.ELIGIBLE:
+            validate_consent_at(record, evaluated_at, intended_use)
+            validate_privacy_eligibility(record)
+    return registry
+
+
+def validate_governance(
+    path: Path,
+    *,
+    evaluated_at: Optional[datetime] = None,
+    intended_use: str = "governance_development",
+) -> GovernanceRegistry:
     """Load and strictly validate a governance registry without mutating it."""
-    return load_governance_registry(path)
+    registry = load_governance_registry(path)
+    return validate_governance_registry_at(
+        registry,
+        evaluated_at=evaluated_at or registry.created_at,
+        intended_use=intended_use,
+    )
 
 
 def governance_summary(registry: GovernanceRegistry) -> dict:

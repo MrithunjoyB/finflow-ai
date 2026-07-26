@@ -4,36 +4,32 @@ from __future__ import annotations
 
 import hashlib
 import itertools
-import re
-import unicodedata
+import json
 from collections import Counter, defaultdict
+from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Dict, Iterable, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, Iterable, Optional, Sequence, Set, Tuple
 
 from finflow_core.dataset_contracts import (
     CandidateDatasetRecord,
     DatasetSplitAssignment,
     GovernanceRegistry,
+    LeakageDimensionReport,
     LeakageAuditResult,
     LeakagePair,
     SplitLevelCount,
+    dataset_contract_to_dict,
+)
+from finflow_core.text_normalization import (
+    NORMALIZATION_VERSION,
+    normalise_text,
+    normalised_text_sha256,
 )
 
 
-ALGORITHM_VERSION = "1.0.0"
+ALGORITHM_VERSION = "2.0.0"
 TOKEN_SHINGLE_SIZE = 3
 DEFAULT_NEAR_DUPLICATE_THRESHOLD = Decimal("0.80")
-
-
-def normalise_text(text: str) -> str:
-    """Apply deterministic, documented normalisation without semantic claims."""
-    canonical = unicodedata.normalize("NFKC", text or "").casefold()
-    canonical = re.sub(r"[^\w\s]", " ", canonical, flags=re.UNICODE)
-    return " ".join(canonical.split())
-
-
-def normalised_text_sha256(text: str) -> str:
-    return hashlib.sha256(normalise_text(text).encode("utf-8")).hexdigest()
 
 
 def token_shingles(text: str, size: int = TOKEN_SHINGLE_SIZE) -> Set[Tuple[str, ...]]:
@@ -68,19 +64,30 @@ def related_pair_reasons(
         reasons.append("exact_document_hash")
     if first.normalised_text_fingerprint == second.normalised_text_fingerprint:
         reasons.append("normalised_text_hash")
-    if first.entity_group_id == second.entity_group_id:
+    if (
+        first.entity_group_id is not None
+        and first.entity_group_id == second.entity_group_id
+    ):
         reasons.append("entity_group")
-    if first.template_family_id == second.template_family_id:
+    if (
+        first.template_family_id is not None
+        and first.template_family_id == second.template_family_id
+    ):
         reasons.append("template_family")
     if (
-        first.source_provenance.source_family_id
+        first.source_provenance.source_family_id is not None
+        and first.source_provenance.source_family_id
         == second.source_provenance.source_family_id
     ):
         reasons.append("source_family")
-    if first.underlying_record_id == second.underlying_record_id:
+    if (
+        first.underlying_record_id is not None
+        and first.underlying_record_id == second.underlying_record_id
+    ):
         reasons.append("underlying_record")
     if (
         first.reporting_period
+        and first.entity_group_id is not None
         and first.reporting_period == second.reporting_period
         and first.entity_group_id == second.entity_group_id
     ):
@@ -103,6 +110,53 @@ def related_pair_reasons(
         ):
             reasons.append("near_duplicate_text")
     return tuple(reasons)
+
+
+def _canonical_sha256(value: Any) -> str:
+    payload = json.dumps(
+        dataset_contract_to_dict(value),
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _dimension(
+    name: str,
+    *,
+    executed: bool,
+    input_count: int,
+    inspected_count: int,
+    finding_count: int,
+    parameters: Sequence[str] = (),
+    warnings: Sequence[str] = (),
+    failed: bool = False,
+) -> LeakageDimensionReport:
+    coverage = (
+        Decimal("1")
+        if input_count == 0
+        else Decimal(inspected_count) / Decimal(input_count)
+    )
+    if not executed:
+        status = "skipped"
+    elif failed:
+        status = "fail"
+    elif coverage < Decimal("1"):
+        status = "qualified"
+    else:
+        status = "pass"
+    return LeakageDimensionReport(
+        dimension=name,
+        executed=executed,
+        input_count=input_count,
+        inspected_count=inspected_count,
+        coverage=coverage,
+        parameters=tuple(parameters),
+        finding_count=finding_count,
+        warnings=tuple(warnings),
+        status=status,
+    )
 
 
 def _split_map(
@@ -146,12 +200,31 @@ def audit_leakage(
     assignments: Sequence[DatasetSplitAssignment] = (),
     *,
     near_duplicate_threshold: Decimal = DEFAULT_NEAR_DUPLICATE_THRESHOLD,
+    executed_at: Optional[datetime] = None,
+    shingle_size: int = TOKEN_SHINGLE_SIZE,
+    exclusion_rules: Sequence[str] = (),
 ) -> LeakageAuditResult:
+    if shingle_size < 1:
+        raise ValueError("shingle size must be positive")
+    execution_timestamp = executed_at or datetime.now(timezone.utc)
+    if (
+        execution_timestamp.tzinfo is None
+        or execution_timestamp.utcoffset() is None
+    ):
+        raise ValueError("leakage execution timestamp must be timezone-aware")
     split_by_record = _split_map(assignments)
     exact = []
     normalised = []
     near = []
-    records = sorted(registry.records, key=lambda item: item.candidate_id)
+    records = sorted(
+        (item for item in registry.records if item.split_eligibility),
+        key=lambda item: item.candidate_id,
+    )
+    screened_records = [item for item in records if item.screening_text is not None]
+    eligible_ids = {item.candidate_id for item in records}
+    assigned_ids = set(split_by_record)
+    missing_assignment_ids = sorted(eligible_ids - assigned_ids)
+    unexpected_assignment_ids = sorted(assigned_ids - eligible_ids)
     for first, second in itertools.combinations(records, 2):
         crosses = _crosses(first.candidate_id, second.candidate_id, split_by_record)
         if first.document_fingerprint == second.document_fingerprint:
@@ -175,7 +248,11 @@ def audit_leakage(
                 )
             )
         if first.screening_text and second.screening_text:
-            score = jaccard_similarity(first.screening_text, second.screening_text)
+            score = jaccard_similarity(
+                first.screening_text,
+                second.screening_text,
+                shingle_size,
+            )
             if (
                 score >= near_duplicate_threshold
                 and first.normalised_text_fingerprint
@@ -186,7 +263,7 @@ def audit_leakage(
                         first.candidate_id,
                         second.candidate_id,
                         score,
-                        "token 3-shingle Jaccard similarity meets threshold",
+                        f"token {shingle_size}-shingle Jaccard similarity meets threshold",
                         crosses,
                     )
                 )
@@ -251,18 +328,211 @@ def audit_leakage(
         warning_messages.append(
             "No split assignments supplied; duplicate candidates were audited but cross-split leakage was not applicable."
         )
-    counts = Counter(split_by_record.values())
-    audit_basis = "|".join(
+    missing_screening = [
+        item.candidate_id
+        for item in records
+        if item.screening_text is None
+    ]
+    screening_coverage_reasons = tuple(
+        f"{record_id}: screening text unavailable"
+        for record_id in missing_screening
+    )
+    assignment_coverage_reasons = tuple(
         [
-            registry.dataset_name,
-            registry.dataset_version,
-            ",".join(item.candidate_id for item in records),
-            str(near_duplicate_threshold),
+            *(
+                f"{record_id}: eligible record lacks a split assignment"
+                for record_id in missing_assignment_ids
+            ),
+            *(
+                f"{record_id}: split assignment is outside the eligible set"
+                for record_id in unexpected_assignment_ids
+            ),
         ]
     )
-    audit_id = "leakage-" + hashlib.sha256(audit_basis.encode("utf-8")).hexdigest()[:16]
+    missing_coverage_reasons = (
+        screening_coverage_reasons + assignment_coverage_reasons
+    )
+    if screening_coverage_reasons:
+        warning_messages.append(
+            "Near-duplicate coverage is incomplete; the audit cannot receive "
+            "an unqualified clean pass."
+        )
+    if assignment_coverage_reasons:
+        warning_messages.append(
+            "Split-assignment coverage does not match the eligible record set."
+        )
+    counts = Counter(split_by_record.values())
+    eligible_record_set_sha256 = _canonical_sha256(
+        [item.candidate_id for item in records]
+    )
+    content_fingerprints_sha256 = _canonical_sha256(
+        [
+            {
+                "record_id": item.candidate_id,
+                "document_fingerprint": item.document_fingerprint,
+                "normalised_text_fingerprint": item.normalised_text_fingerprint,
+            }
+            for item in records
+        ]
+    )
+    group_identifiers_sha256 = _canonical_sha256(
+        [
+            {
+                "record_id": item.candidate_id,
+                "entity_group_id": item.entity_group_id,
+                "template_family_id": item.template_family_id,
+                "source_family_id": item.source_provenance.source_family_id,
+                "underlying_record_id": item.underlying_record_id,
+                "reporting_period": item.reporting_period,
+                "generator_family_id": item.generator_family_id,
+                "translation_group_id": item.translation_group_id,
+                "unresolved_grouping_fields": list(
+                    item.unresolved_grouping_fields
+                ),
+            }
+            for item in records
+        ]
+    )
+    registry_sha256 = _canonical_sha256(registry)
+    assignments_sha256 = _canonical_sha256(tuple(assignments))
+    def group_inspected(*field_names: str) -> int:
+        return sum(
+            not set(field_names).intersection(
+                record.unresolved_grouping_fields
+            )
+            for record in records
+        )
+
+    dimensions = (
+        _dimension(
+            "exact_hash",
+            executed=True,
+            input_count=len(records),
+            inspected_count=len(records),
+            finding_count=len(exact),
+            parameters=("SHA-256 document fingerprint",),
+            failed=bool(exact),
+        ),
+        _dimension(
+            "normalised_text",
+            executed=True,
+            input_count=len(records),
+            inspected_count=len(records),
+            finding_count=len(normalised),
+            parameters=(f"normalization_version={NORMALIZATION_VERSION}",),
+            failed=bool(normalised),
+        ),
+        _dimension(
+            "near_duplicate",
+            executed=True,
+            input_count=len(records),
+            inspected_count=len(screened_records),
+            finding_count=len(near),
+            parameters=(
+                f"normalization_version={NORMALIZATION_VERSION}",
+                f"shingle_size={shingle_size}",
+                f"threshold={near_duplicate_threshold}",
+            ),
+            warnings=(
+                "Heuristic screening is not complete.",
+                *screening_coverage_reasons,
+            ),
+            failed=any(item.crosses_split_boundary for item in near),
+        ),
+        _dimension(
+            "entity",
+            executed=bool(assignments),
+            input_count=len(records),
+            inspected_count=(
+                group_inspected("entity_group_id") if assignments else 0
+            ),
+            finding_count=len(entity),
+            failed=bool(entity),
+        ),
+        _dimension(
+            "template",
+            executed=bool(assignments),
+            input_count=len(records),
+            inspected_count=(
+                group_inspected("template_family_id") if assignments else 0
+            ),
+            finding_count=len(template),
+            failed=bool(template),
+        ),
+        _dimension(
+            "source_family",
+            executed=bool(assignments),
+            input_count=len(records),
+            inspected_count=(
+                group_inspected("source_family_id") if assignments else 0
+            ),
+            finding_count=len(source),
+            failed=bool(source),
+        ),
+        _dimension(
+            "reporting_period",
+            executed=bool(assignments),
+            input_count=len(records),
+            inspected_count=(
+                group_inspected("entity_group_id") if assignments else 0
+            ),
+            finding_count=len(period),
+            failed=bool(period),
+        ),
+        _dimension(
+            "synthetic_generator_family",
+            executed=bool(assignments),
+            input_count=len(records),
+            inspected_count=len(records) if assignments else 0,
+            finding_count=len(generator),
+            failed=bool(generator),
+        ),
+        _dimension(
+            "translation_reformat_family",
+            executed=bool(assignments),
+            input_count=len(records),
+            inspected_count=len(records) if assignments else 0,
+            finding_count=len(translation),
+            failed=bool(translation),
+        ),
+    )
+    audit_basis = {
+        "registry_sha256": registry_sha256,
+        "eligible_record_set_sha256": eligible_record_set_sha256,
+        "content_fingerprints_sha256": content_fingerprints_sha256,
+        "group_identifiers_sha256": group_identifiers_sha256,
+        "assignments_sha256": assignments_sha256,
+        "normalization_version": NORMALIZATION_VERSION,
+        "shingle_size": shingle_size,
+        "near_duplicate_threshold": str(near_duplicate_threshold),
+        "algorithm_version": ALGORITHM_VERSION,
+        "exclusion_rules": list(exclusion_rules),
+        "screening_coverage": [
+            item.candidate_id for item in screened_records
+        ],
+    }
+    audit_digest = _canonical_sha256(audit_basis)
+    qualified = bool(
+        missing_coverage_reasons
+        or not assignments
+        or not records
+        or any(
+            item.status in ("skipped", "qualified")
+            for item in dimensions
+        )
+    )
+    qualification_status = (
+        "failed"
+        if failed
+        else ("qualified_pass" if qualified else "unqualified_pass")
+    )
+    coverage_ratio = (
+        Decimal("1")
+        if not records
+        else Decimal(len(screened_records)) / Decimal(len(records))
+    )
     return LeakageAuditResult(
-        audit_id=audit_id,
+        audit_id="leakage-" + audit_digest[:16],
         dataset_version=registry.dataset_version,
         exact_duplicates=tuple(exact),
         normalised_duplicates=tuple(normalised),
@@ -277,7 +547,7 @@ def audit_leakage(
         split_level_counts=tuple(
             SplitLevelCount(label, counts[label]) for label in sorted(counts)
         ),
-        severity="error" if failed else ("warning" if near else "none"),
+        severity="error" if failed else ("warning" if qualified else "none"),
         passed=not failed,
         warnings=tuple(warning_messages),
         algorithm_version=ALGORITHM_VERSION,
@@ -285,8 +555,27 @@ def audit_leakage(
             "Unicode NFKC and casefold",
             "punctuation replaced by spaces",
             "whitespace collapsed",
-            f"token_shingle_size={TOKEN_SHINGLE_SIZE}",
+            f"normalization_version={NORMALIZATION_VERSION}",
+            f"token_shingle_size={shingle_size}",
             f"near_duplicate_threshold={near_duplicate_threshold}",
         ),
-        timestamp=registry.created_at,
+        timestamp=execution_timestamp,
+        audit_digest=audit_digest,
+        registry_sha256=registry_sha256,
+        eligible_record_set_sha256=eligible_record_set_sha256,
+        content_fingerprints_sha256=content_fingerprints_sha256,
+        group_identifiers_sha256=group_identifiers_sha256,
+        assignments_sha256=assignments_sha256,
+        normalization_version=NORMALIZATION_VERSION,
+        shingle_size=shingle_size,
+        near_duplicate_threshold=near_duplicate_threshold,
+        exclusion_rules=tuple(exclusion_rules),
+        eligible_record_count=len(records),
+        inspected_record_count=len(screened_records),
+        uninspectable_record_count=len(records) - len(screened_records),
+        coverage_ratio=coverage_ratio,
+        missing_coverage_reasons=missing_coverage_reasons,
+        dimensions=dimensions,
+        qualification_status=qualification_status,
+        registry_created_at=registry.created_at,
     )

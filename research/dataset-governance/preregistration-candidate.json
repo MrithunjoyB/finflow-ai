@@ -1,20 +1,20 @@
 {
-  "snapshot_version": "1.0.0",
+  "snapshot_version": "1.1.0",
   "protocol_version": "0.1.0",
   "protocol_reference": "research/protocol.json",
   "protocol_sha256": "56bdab28b6ae2d253ce53c5318a56e8b2a202535a8a650cf33573e5763d2e1ca",
-  "dataset_policy_version": "1.0.0",
+  "dataset_policy_version": "2.0.0",
   "dataset_policy_hashes": [
-    "research/dataset-governance/licence-policy.json:87f78370e6a4fc567c757b5e45d821386cdfb5f45f88f8e7869e5329ca5e132f",
-    "research/dataset-governance/lifecycle-policy.json:b9576cd04b66877a9fcc807577b740335aed773a280edd05dd457935befd8925",
-    "research/dataset-governance/privacy-policy.json:9e8fa6159a402921da5b2e6192d4e392bdc81c0d65c916af6d3129e75dd3070d"
+    "research/dataset-governance/licence-policy.json:be2cf56681378e9b73e239e5f741e4750cc91d7d2c58ef39c43353bb41faf396",
+    "research/dataset-governance/lifecycle-policy.json:5112d8a0e4dacccf85e7bc1aae26ce9bc77f80d004a73744e0bcc19ffeccca7d",
+    "research/dataset-governance/privacy-policy.json:be2ee19376f6e448d426207b177f05c3af1a613f13e56f7719fcf8525322583d"
   ],
-  "annotation_schema_version": "1.0.0",
+  "annotation_schema_version": "2.0.0",
   "annotation_schema_reference": "research/dataset-governance/annotation-schema.json",
-  "annotation_schema_sha256": "611045477baf762625785e6dbd8e044241a385472160a9d93388cfc880e9a903",
-  "split_policy_version": "1.0.0",
+  "annotation_schema_sha256": "4c073c4afb87504df6900ebb7a639b0ab50b0d01fd7ea403c8985dc2177ebd9c",
+  "split_policy_version": "2.0.0",
   "split_policy_reference": "research/dataset-governance/split-policy.json",
-  "split_policy_sha256": "863e1979444b682475342e754159bcea461958ce3216a556c5ea9b011f6d8913",
+  "split_policy_sha256": "4950199ece3420a4efe3698684a8b63b893d4f25ea792b16f5f96f5a62acdd00",
   "metric_registry_sha256": "2d1284bf5780f684e765677ab83487dfa016a14f01fde43ee7cd8d9f853bff43",
   "research_question": "Under controlled financial-document workflows, does calibrated routing to a minimal set of specialised analytical roles improve evidence-grounded report quality per unit cost and latency compared with deterministic extraction, a generic single agent, an oracle-selected specialist, and all-role execution?",
   "hypotheses": [

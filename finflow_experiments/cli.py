@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional, Sequence
 
@@ -23,6 +24,10 @@ from .dataset import load_dataset_manifest
 from .governance import governance_summary, validate_governance
 from .ingestion import HarnessError, validate_dataset_files
 from .leakage import audit_leakage
+from .freeze_readiness import (
+    evaluate_freeze_readiness,
+    load_freeze_readiness_report,
+)
 from .persistence import PersistenceError, inspect_run, persist_run, verify_run
 from .preregistration import check_preregistration
 from .splits import load_policy, plan_split, split_plan_to_dict
@@ -98,6 +103,11 @@ def _emit(data: Dict[str, Any], machine_readable: bool) -> None:
         print(
             f"valid {data['status']} snapshot: "
             f"{data['checked_reference_count']} hashes verified"
+        )
+    elif data.get("command") == "freeze-readiness":
+        print(
+            f"freeze readiness {data['readiness_decision']}: "
+            f"{data['report_id']}"
         )
     else:
         print(data.get("message", "Command completed."))
@@ -179,6 +189,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="strictly validate a governed candidate registry without writes",
     )
     governance.add_argument("--registry", required=True, type=Path)
+    governance.add_argument(
+        "--evaluated-at",
+        help="timezone-aware ISO 8601 governance evaluation timestamp",
+    )
+    governance.add_argument(
+        "--target-use",
+        default="governance_development",
+        help="explicit consent scope being evaluated",
+    )
     _add_json_flag(governance)
 
     annotations = subparsers.add_parser(
@@ -195,6 +214,11 @@ def build_parser() -> argparse.ArgumentParser:
     split.add_argument("--registry", required=True, type=Path)
     split.add_argument("--policy", required=True, type=Path)
     split.add_argument("--output", required=True, type=Path)
+    split.add_argument(
+        "--previous-assignments",
+        type=Path,
+        help="required when replacing a protected assignment plan",
+    )
     _add_json_flag(split)
 
     leakage = subparsers.add_parser(
@@ -203,6 +227,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     leakage.add_argument("--registry", required=True, type=Path)
     leakage.add_argument("--assignments", required=True, type=Path)
+    leakage.add_argument(
+        "--executed-at",
+        help="timezone-aware ISO 8601 audit execution timestamp",
+    )
     _add_json_flag(leakage)
 
     agreement = subparsers.add_parser(
@@ -218,6 +246,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     card.add_argument("--registry", required=True, type=Path)
     card.add_argument("--output", required=True, type=Path)
+    card.add_argument(
+        "--mode",
+        choices=("development", "frozen", "release"),
+        default="development",
+    )
+    card.add_argument(
+        "--readiness-report",
+        type=Path,
+        help="required for frozen/release card modes",
+    )
     _add_json_flag(card)
 
     preregistration = subparsers.add_parser(
@@ -226,7 +264,36 @@ def build_parser() -> argparse.ArgumentParser:
     )
     preregistration.add_argument("--snapshot", required=True, type=Path)
     _add_json_flag(preregistration)
+
+    readiness = subparsers.add_parser(
+        "freeze-readiness",
+        help="validate the complete governed dataset artifact graph",
+    )
+    readiness.add_argument(
+        "--manifest",
+        required=True,
+        type=Path,
+        help="manifest containing explicit paths and SHA-256 hashes",
+    )
+    readiness.add_argument(
+        "--output",
+        type=Path,
+        help="optional explicit output path for the deterministic report",
+    )
+    _add_json_flag(readiness)
     return parser
+
+
+def _optional_datetime(value: Optional[str], name: str) -> Optional[datetime]:
+    if value is None:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ContractValidationError(f"{name} must be ISO 8601") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ContractValidationError(f"{name} must be timezone-aware")
+    return parsed
 
 
 def _validate_command(args: argparse.Namespace) -> int:
@@ -292,7 +359,14 @@ def _verify_command(args: argparse.Namespace) -> int:
 
 
 def _validate_governance_command(args: argparse.Namespace) -> int:
-    registry = validate_governance(args.registry)
+    registry = validate_governance(
+        args.registry,
+        evaluated_at=_optional_datetime(
+            args.evaluated_at,
+            "evaluated_at",
+        ),
+        intended_use=args.target_use,
+    )
     data = governance_summary(registry)
     data.update({"command": "validate-governance", "ok": True})
     _emit(data, args.json)
@@ -329,7 +403,16 @@ def _write_text(path: Path, payload: str) -> None:
 def _plan_split_command(args: argparse.Namespace) -> int:
     registry = load_governance_registry(args.registry)
     policy = load_policy(args.policy)
-    assignments, report = plan_split(registry, policy)
+    previous = (
+        ()
+        if args.previous_assignments is None
+        else load_split_assignments(args.previous_assignments)
+    )
+    assignments, report = plan_split(
+        registry,
+        policy,
+        previous_assignments=previous,
+    )
     payload = split_plan_to_dict(assignments, report)
     _write_text(
         args.output,
@@ -353,7 +436,11 @@ def _plan_split_command(args: argparse.Namespace) -> int:
 def _audit_leakage_command(args: argparse.Namespace) -> int:
     registry = load_governance_registry(args.registry)
     assignments = load_split_assignments(args.assignments)
-    result = audit_leakage(registry, assignments)
+    result = audit_leakage(
+        registry,
+        assignments,
+        executed_at=_optional_datetime(args.executed_at, "executed_at"),
+    )
     finding_count = (
         len(result.exact_duplicates)
         + len(result.normalised_duplicates)
@@ -364,12 +451,20 @@ def _audit_leakage_command(args: argparse.Namespace) -> int:
     data.update(
         {
             "command": "audit-leakage",
-            "ok": result.passed,
+            "ok": (
+                result.passed
+                and result.qualification_status == "unqualified_pass"
+            ),
             "finding_count": finding_count,
         }
     )
     _emit(data, args.json)
-    return EXIT_OK if result.passed else EXIT_ARTEFACT
+    return (
+        EXIT_OK
+        if result.passed
+        and result.qualification_status == "unqualified_pass"
+        else EXIT_ARTEFACT
+    )
 
 
 def _agreement_report_command(args: argparse.Namespace) -> int:
@@ -389,7 +484,16 @@ def _agreement_report_command(args: argparse.Namespace) -> int:
 
 def _render_dataset_card_command(args: argparse.Namespace) -> int:
     registry = load_governance_registry(args.registry)
-    rendered = render_dataset_card(registry)
+    readiness_report = (
+        None
+        if args.readiness_report is None
+        else load_freeze_readiness_report(args.readiness_report)
+    )
+    rendered = render_dataset_card(
+        registry,
+        mode=args.mode,
+        readiness_report=readiness_report,
+    )
     _write_text(args.output, rendered)
     _emit(
         {
@@ -397,12 +501,41 @@ def _render_dataset_card_command(args: argparse.Namespace) -> int:
             "ok": True,
             "dataset_name": registry.dataset_name,
             "dataset_version": registry.dataset_version,
+            "mode": args.mode,
             "output": str(args.output),
             "sha256": hashlib.sha256(rendered.encode("utf-8")).hexdigest(),
         },
         args.json,
     )
     return EXIT_OK
+
+
+def _freeze_readiness_command(args: argparse.Namespace) -> int:
+    report = evaluate_freeze_readiness(args.manifest)
+    payload = report.to_dict()
+    if args.output is not None:
+        _write_text(
+            args.output,
+            json.dumps(
+                payload,
+                ensure_ascii=False,
+                sort_keys=True,
+                indent=2,
+            )
+            + "\n",
+        )
+    payload.update(
+        {
+            "command": "freeze-readiness",
+            "ok": report.readiness_decision == "ready",
+        }
+    )
+    _emit(payload, args.json)
+    return (
+        EXIT_OK
+        if report.readiness_decision == "ready"
+        else EXIT_ARTEFACT
+    )
 
 
 def _preregistration_check_command(args: argparse.Namespace) -> int:
@@ -451,6 +584,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return _render_dataset_card_command(args)
         if args.command == "preregistration-check":
             return _preregistration_check_command(args)
+        if args.command == "freeze-readiness":
+            return _freeze_readiness_command(args)
     except ContractValidationError as exc:
         _emit_error(
             args.command,

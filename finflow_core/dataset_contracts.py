@@ -10,8 +10,7 @@ from __future__ import annotations
 
 import json
 import re
-import unicodedata
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from enum import Enum
@@ -20,11 +19,22 @@ from typing import Any, Dict, Mapping, Optional, Sequence, Tuple, Type
 
 from .contracts import ContractValidationError
 from .enums import DataClassification
+from .text_normalization import normalised_text_sha256
 
 
 SCHEMA_VERSION = "1.0.0"
 ANNOTATION_SCHEMA_VERSION = "1.0.0"
 CALCULATION_VERSION = "1.0.0"
+HARDENED_GOVERNANCE_SCHEMA_VERSION = "2.0.0"
+HARDENED_ANNOTATION_SCHEMA_VERSION = "2.0.0"
+SUPPORTED_GOVERNANCE_SCHEMA_VERSIONS = (
+    SCHEMA_VERSION,
+    HARDENED_GOVERNANCE_SCHEMA_VERSION,
+)
+SUPPORTED_ANNOTATION_SCHEMA_VERSIONS = (
+    ANNOTATION_SCHEMA_VERSION,
+    HARDENED_ANNOTATION_SCHEMA_VERSION,
+)
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 SEMVER_PATTERN = re.compile(r"^\d+\.\d+\.\d+$")
 LOCAL_DRIVE_PATTERN = re.compile(r"^[A-Za-z]:[\\/]")
@@ -134,6 +144,34 @@ class FactType(str, Enum):
     TEXT = "text"
     CALCULATED = "calculated"
     UNKNOWN = "unknown"
+
+
+GROUPING_IDENTITY_FIELDS = (
+    "entity_group_id",
+    "template_family_id",
+    "source_family_id",
+    "underlying_record_id",
+)
+SUPPORTED_BALANCING_FIELDS = {
+    "stratum",
+    "media_type",
+    "source_type",
+    "data_classification",
+    "entity_group",
+    "template_family",
+}
+SUPPORTED_GROUPING_FIELDS = {
+    "document_fingerprint",
+    "normalised_text_fingerprint",
+    "near_duplicate_text",
+    "entity_group_id",
+    "template_family_id",
+    "source_family_id",
+    "underlying_record_id",
+    "reporting_period_with_entity",
+    "generator_family_id",
+    "translation_group_id",
+}
 
 
 def _non_blank(value: Any, name: str) -> str:
@@ -287,12 +325,7 @@ def _unique(values: Sequence[str], name: str) -> None:
 
 
 def _normalised_text_sha256(text: str) -> str:
-    canonical = unicodedata.normalize("NFKC", text).casefold()
-    canonical = re.sub(r"[^\w\s]", " ", canonical, flags=re.UNICODE)
-    canonical = " ".join(canonical.split())
-    import hashlib
-
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return normalised_text_sha256(text)
 
 
 @dataclass(frozen=True)
@@ -312,7 +345,7 @@ class SourceProvenance:
     reviewer_id: str
     reviewed_at: datetime
     project_generated_synthetic: bool
-    source_family_id: str
+    source_family_id: Optional[str]
     permission_to_analyse: bool
     permission_to_redistribute: bool
     permission_to_publish_annotations: bool
@@ -328,11 +361,11 @@ class SourceProvenance:
             "source_version",
             "provenance_notes",
             "reviewer_id",
-            "source_family_id",
             "derivative_work_status",
             "citation_requirement",
         ):
             _non_blank(getattr(self, name), name)
+        _optional_text(self.source_family_id, "source_family_id")
         _optional_text(self.source_reference, "source_reference")
         _date(self.acquisition_date, "acquisition_date")
         _datetime(self.reviewed_at, "reviewed_at")
@@ -355,6 +388,73 @@ class SourceProvenance:
             raise ContractValidationError(
                 "non-synthetic sources require licence identifier and reference"
             )
+
+
+@dataclass(frozen=True)
+class LifecycleTransition:
+    from_lifecycle_class: LifecycleClass
+    to_lifecycle_class: LifecycleClass
+    reason: str
+    actor_id: str
+    reviewer_id: str
+    timestamp: datetime
+    policy_version: str
+    supporting_artifact_reference: str
+    amendment_id: Optional[str]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.from_lifecycle_class, LifecycleClass):
+            raise ContractValidationError(
+                "from_lifecycle_class must be a LifecycleClass"
+            )
+        if not isinstance(self.to_lifecycle_class, LifecycleClass):
+            raise ContractValidationError(
+                "to_lifecycle_class must be a LifecycleClass"
+            )
+        for name in (
+            "reason",
+            "actor_id",
+            "reviewer_id",
+            "supporting_artifact_reference",
+        ):
+            _non_blank(getattr(self, name), name)
+        _datetime(self.timestamp, "timestamp")
+        _semver(self.policy_version, "policy_version")
+        _optional_text(self.amendment_id, "amendment_id")
+        if self.from_lifecycle_class is self.to_lifecycle_class:
+            raise ContractValidationError(
+                "lifecycle transitions must change lifecycle class"
+            )
+
+
+@dataclass(frozen=True)
+class WorkflowTransitionRecord:
+    from_state: WorkflowState
+    to_state: WorkflowState
+    reason: str
+    actor_id: str
+    reviewer_id: str
+    timestamp: datetime
+    policy_version: str
+    supporting_artifact_reference: str
+    amendment_id: Optional[str]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.from_state, WorkflowState):
+            raise ContractValidationError("from_state must be a WorkflowState")
+        if not isinstance(self.to_state, WorkflowState):
+            raise ContractValidationError("to_state must be a WorkflowState")
+        validate_workflow_transition(self.from_state, self.to_state)
+        for name in (
+            "reason",
+            "actor_id",
+            "reviewer_id",
+            "supporting_artifact_reference",
+        ):
+            _non_blank(getattr(self, name), name)
+        _datetime(self.timestamp, "timestamp")
+        _semver(self.policy_version, "policy_version")
+        _optional_text(self.amendment_id, "amendment_id")
 
 
 @dataclass(frozen=True)
@@ -406,6 +506,32 @@ class ConsentRecord:
 
 
 @dataclass(frozen=True)
+class PrivacyException:
+    exception_id: str
+    authority: str
+    rationale: str
+    reviewer_id: str
+    approved_at: datetime
+    policy_version: str
+    provider_processing_approved: bool
+
+    def __post_init__(self) -> None:
+        for name in (
+            "exception_id",
+            "authority",
+            "rationale",
+            "reviewer_id",
+        ):
+            _non_blank(getattr(self, name), name)
+        _datetime(self.approved_at, "approved_at")
+        _semver(self.policy_version, "policy_version")
+        _bool(
+            self.provider_processing_approved,
+            "provider_processing_approved",
+        )
+
+
+@dataclass(frozen=True)
 class PrivacyReview:
     data_classification: DataClassification
     pii_presence: PresenceStatus
@@ -421,6 +547,7 @@ class PrivacyReview:
     reviewed_at: datetime
     screening_flags: Tuple[str, ...]
     human_review_completed: bool
+    approved_exception: Optional[PrivacyException] = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.data_classification, DataClassification):
@@ -455,6 +582,13 @@ class PrivacyReview:
                 "screening_flags",
                 _strings(self.screening_flags, "screening_flags"),
             )
+        if (
+            self.approved_exception is not None
+            and not isinstance(self.approved_exception, PrivacyException)
+        ):
+            raise ContractValidationError(
+                "approved_exception must be a PrivacyException"
+            )
         if self.redaction_required and self.redaction_status is RedactionStatus.NOT_REQUIRED:
             raise ContractValidationError(
                 "redaction-required records cannot use not_required status"
@@ -471,6 +605,46 @@ class PrivacyReview:
             raise ContractValidationError(
                 "non-synthetic approval requires completed human privacy review"
             )
+        sensitive = (
+            self.pii_presence in (PresenceStatus.SUSPECTED, PresenceStatus.CONFIRMED)
+            or self.sensitive_financial_information_presence
+            in (PresenceStatus.SUSPECTED, PresenceStatus.CONFIRMED)
+        )
+        if (
+            sensitive
+            and self.decision is ReviewDecision.APPROVED
+            and not (
+                self.redaction_required
+                and self.redaction_status is RedactionStatus.COMPLETED
+            )
+            and self.approved_exception is None
+        ):
+            raise ContractValidationError(
+                "suspected or confirmed sensitive content requires completed "
+                "redaction or a formally approved exception"
+            )
+        if self.provider_processing_permission:
+            if self.decision is not ReviewDecision.APPROVED:
+                raise ContractValidationError(
+                    "provider processing requires an approved privacy decision"
+                )
+            if not self.human_review_completed:
+                raise ContractValidationError(
+                    "provider processing requires completed human privacy review"
+                )
+            if sensitive and not (
+                (
+                    self.redaction_required
+                    and self.redaction_status is RedactionStatus.COMPLETED
+                )
+                or (
+                    self.approved_exception is not None
+                    and self.approved_exception.provider_processing_approved
+                )
+            ):
+                raise ContractValidationError(
+                    "provider processing permission conflicts with privacy status"
+                )
 
 
 @dataclass(frozen=True)
@@ -484,9 +658,9 @@ class CandidateDatasetRecord:
     privacy_review: PrivacyReview
     document_fingerprint: str
     normalised_text_fingerprint: str
-    entity_group_id: str
-    template_family_id: str
-    underlying_record_id: str
+    entity_group_id: Optional[str]
+    template_family_id: Optional[str]
+    underlying_record_id: Optional[str]
     generator_family_id: Optional[str]
     translation_group_id: Optional[str]
     reporting_period: Optional[str]
@@ -501,19 +675,26 @@ class CandidateDatasetRecord:
     split_eligibility: bool
     workflow_state: WorkflowState
     workflow_history: Tuple[WorkflowState, ...]
+    lifecycle_transitions: Tuple[LifecycleTransition, ...] = field(
+        default_factory=tuple
+    )
+    workflow_transition_records: Tuple[WorkflowTransitionRecord, ...] = field(
+        default_factory=tuple
+    )
+    unresolved_grouping_fields: Tuple[str, ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
         for name in (
             "candidate_id",
             "proposed_stratum",
-            "entity_group_id",
-            "template_family_id",
-            "underlying_record_id",
             "language",
             "media_type",
         ):
             _non_blank(getattr(self, name), name)
         for name in (
+            "entity_group_id",
+            "template_family_id",
+            "underlying_record_id",
             "generator_family_id",
             "translation_group_id",
             "reporting_period",
@@ -556,18 +737,74 @@ class CandidateDatasetRecord:
                 "workflow_history must contain at least one WorkflowState"
             )
         _bool(self.split_eligibility, "split_eligibility")
+        for name, expected in (
+            ("lifecycle_transitions", LifecycleTransition),
+            ("workflow_transition_records", WorkflowTransitionRecord),
+        ):
+            value = getattr(self, name)
+            if not isinstance(value, tuple):
+                object.__setattr__(self, name, tuple(value))
+                value = getattr(self, name)
+            if any(not isinstance(item, expected) for item in value):
+                raise ContractValidationError(
+                    f"{name} must contain {expected.__name__} values"
+                )
+        if not isinstance(self.unresolved_grouping_fields, tuple):
+            object.__setattr__(
+                self,
+                "unresolved_grouping_fields",
+                _strings(
+                    self.unresolved_grouping_fields,
+                    "unresolved_grouping_fields",
+                ),
+            )
+        unsupported_unresolved = set(self.unresolved_grouping_fields) - set(
+            GROUPING_IDENTITY_FIELDS
+        )
+        if unsupported_unresolved:
+            raise ContractValidationError(
+                "unresolved_grouping_fields contains unsupported fields"
+            )
+        grouping_values = {
+            "entity_group_id": self.entity_group_id,
+            "template_family_id": self.template_family_id,
+            "source_family_id": self.source_provenance.source_family_id,
+            "underlying_record_id": self.underlying_record_id,
+        }
+        for name, value in grouping_values.items():
+            unresolved = name in self.unresolved_grouping_fields
+            if value is not None and unresolved:
+                raise ContractValidationError(
+                    f"{name} cannot be both known and explicitly unresolved"
+                )
         if self.workflow_history[-1] is not self.workflow_state:
             raise ContractValidationError(
                 "workflow_history must end at the current workflow_state"
             )
         validate_workflow_history(self.workflow_history)
-        if (
-            self.origin_lifecycle_class is LifecycleClass.ENGINEERING_FIXTURE
-            and self.lifecycle_class is not LifecycleClass.ENGINEERING_FIXTURE
-        ):
-            raise ContractValidationError(
-                "engineering fixtures cannot be relabelled as pilot or main benchmark"
+        validate_lifecycle_integrity(
+            self.origin_lifecycle_class,
+            self.lifecycle_class,
+            self.lifecycle_transitions,
+        )
+        if self.workflow_transition_records:
+            transition_pairs = tuple(
+                (item.from_state, item.to_state)
+                for item in self.workflow_transition_records
             )
+            expected_pairs = tuple(zip(self.workflow_history, self.workflow_history[1:]))
+            if transition_pairs != expected_pairs:
+                raise ContractValidationError(
+                    "workflow transition records must exactly match workflow history"
+                )
+            timestamps = tuple(
+                item.timestamp for item in self.workflow_transition_records
+            )
+            if timestamps != tuple(sorted(timestamps)):
+                raise ContractValidationError(
+                    "workflow transition timestamps must be chronological"
+                )
+        validate_record_state_reconciliation(self)
         private = self.privacy_review.data_classification in (
             DataClassification.PRIVATE_CONSENTED,
             DataClassification.RESTRICTED,
@@ -584,6 +821,7 @@ class CandidateDatasetRecord:
         if (
             self.privacy_review.redaction_required
             and self.privacy_review.redaction_status is not RedactionStatus.COMPLETED
+            and self.privacy_review.approved_exception is None
             and self.eligibility_status is EligibilityStatus.ELIGIBLE
         ):
             raise ContractValidationError(
@@ -635,17 +873,20 @@ class CandidateDatasetRecord:
 
     @property
     def related_group_ids(self) -> Tuple[str, ...]:
-        values = [
-            f"entity:{self.entity_group_id}",
-            f"template:{self.template_family_id}",
-            f"source:{self.source_provenance.source_family_id}",
-            f"underlying:{self.underlying_record_id}",
-        ]
+        values = []
+        for prefix, value in (
+            ("entity", self.entity_group_id),
+            ("template", self.template_family_id),
+            ("source", self.source_provenance.source_family_id),
+            ("underlying", self.underlying_record_id),
+        ):
+            if value is not None:
+                values.append(f"{prefix}:{value}")
         if self.generator_family_id:
             values.append(f"generator:{self.generator_family_id}")
         if self.translation_group_id:
             values.append(f"translation:{self.translation_group_id}")
-        if self.reporting_period:
+        if self.reporting_period and self.entity_group_id is not None:
             values.append(
                 f"period:{self.entity_group_id}:{self.reporting_period}"
             )
@@ -676,7 +917,7 @@ class GovernanceRegistry:
 
     def __post_init__(self) -> None:
         _semver(self.schema_version, "schema_version")
-        if self.schema_version != SCHEMA_VERSION:
+        if self.schema_version not in SUPPORTED_GOVERNANCE_SCHEMA_VERSIONS:
             raise ContractValidationError("unsupported governance schema_version")
         _semver(self.dataset_version, "dataset_version")
         for name in (
@@ -688,9 +929,19 @@ class GovernanceRegistry:
             "retention_policy",
         ):
             _non_blank(getattr(self, name), name)
-        if self.status != "development":
+        if (
+            self.schema_version == SCHEMA_VERSION
+            and self.status != "development"
+        ):
             raise ContractValidationError(
                 "Phase 1C governance registries must have development status"
+            )
+        if (
+            self.schema_version == HARDENED_GOVERNANCE_SCHEMA_VERSION
+            and self.status not in ("development", "frozen", "released")
+        ):
+            raise ContractValidationError(
+                "hardened governance status must be development, frozen, or released"
             )
         for name in (
             "intended_uses",
@@ -729,6 +980,14 @@ class GovernanceRegistry:
             raise ContractValidationError(
                 "registry lifecycle_classes must cover every record"
             )
+        if self.schema_version == HARDENED_GOVERNANCE_SCHEMA_VERSION:
+            for record in self.records:
+                if len(record.workflow_history) > 1 and not (
+                    record.workflow_transition_records
+                ):
+                    raise ContractValidationError(
+                        "hardened governance records require documented workflow transitions"
+                    )
 
 
 @dataclass(frozen=True)
@@ -747,7 +1006,7 @@ class AnnotationAssignment:
         for name in ("assignment_id", "record_id", "annotator_id"):
             _non_blank(getattr(self, name), name)
         _semver(self.annotation_schema_version, "annotation_schema_version")
-        if self.annotation_schema_version != ANNOTATION_SCHEMA_VERSION:
+        if self.annotation_schema_version not in SUPPORTED_ANNOTATION_SCHEMA_VERSIONS:
             raise ContractValidationError("annotation schema version mismatch")
         _bool(self.blind, "blind")
         if not isinstance(self.annotation_status, AnnotationStatus):
@@ -916,6 +1175,30 @@ class ExpectedWarning:
 
 
 @dataclass(frozen=True)
+class LinkedGovernanceReference:
+    reference_id: str
+    description: str
+    evidence_ids: Tuple[str, ...]
+    fact_ids: Tuple[str, ...]
+    calculation_ids: Tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        for name in ("reference_id", "description"):
+            _non_blank(getattr(self, name), name)
+        for name in ("evidence_ids", "fact_ids", "calculation_ids"):
+            if not isinstance(getattr(self, name), tuple):
+                object.__setattr__(
+                    self,
+                    name,
+                    _strings(getattr(self, name), name),
+                )
+        if not (self.evidence_ids or self.fact_ids or self.calculation_ids):
+            raise ContractValidationError(
+                "linked governance references require evidence, facts, or calculations"
+            )
+
+
+@dataclass(frozen=True)
 class AnnotationRecord:
     annotation_id: str
     assignment_id: str
@@ -936,6 +1219,12 @@ class AnnotationRecord:
     reviewer_notes: Tuple[str, ...]
     source_verified: bool
     completed_at: datetime
+    material_risk_references: Tuple[LinkedGovernanceReference, ...] = field(
+        default_factory=tuple
+    )
+    unsupported_conclusion_boundaries: Tuple[
+        LinkedGovernanceReference, ...
+    ] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
         for name in (
@@ -948,7 +1237,7 @@ class AnnotationRecord:
         ):
             _non_blank(getattr(self, name), name)
         _semver(self.annotation_schema_version, "annotation_schema_version")
-        if self.annotation_schema_version != ANNOTATION_SCHEMA_VERSION:
+        if self.annotation_schema_version not in SUPPORTED_ANNOTATION_SCHEMA_VERSIONS:
             raise ContractValidationError("annotation schema version mismatch")
         for name, expected in (
             ("canonical_facts", CanonicalFact),
@@ -987,13 +1276,21 @@ class AnnotationRecord:
         _require_decimal(self.annotation_confidence, "annotation_confidence")
         _confidence(self.annotation_confidence, "annotation_confidence")
         _datetime(self.completed_at, "completed_at")
-        evidence_ids = {item.evidence_id for item in self.evidence_references}
-        for fact in self.canonical_facts:
-            missing = set(fact.evidence_ids) - evidence_ids
-            if missing:
+        for name in (
+            "material_risk_references",
+            "unsupported_conclusion_boundaries",
+        ):
+            value = getattr(self, name)
+            if not isinstance(value, tuple):
+                object.__setattr__(self, name, tuple(value))
+                value = getattr(self, name)
+            if any(
+                not isinstance(item, LinkedGovernanceReference) for item in value
+            ):
                 raise ContractValidationError(
-                    "canonical fact evidence IDs must resolve within the annotation"
+                    f"{name} must contain LinkedGovernanceReference values"
                 )
+        validate_annotation_references(self)
 
 
 @dataclass(frozen=True)
@@ -1081,6 +1378,12 @@ class GoldAnnotation:
     finalisation_timestamp: datetime
     quality_checked: bool
     adjudication_rationale: Optional[str]
+    material_risk_references: Tuple[LinkedGovernanceReference, ...] = field(
+        default_factory=tuple
+    )
+    unsupported_conclusion_boundaries: Tuple[
+        LinkedGovernanceReference, ...
+    ] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
         for name in ("record_id", "task_stratum"):
@@ -1124,17 +1427,155 @@ class GoldAnnotation:
                 raise ContractValidationError(
                     "adjudicated gold annotations require adjudicator and rationale"
                 )
-        if not self.final_adjudicator_id:
-            raise ContractValidationError(
-                "final gold annotations require an independent adjudicator"
-            )
-        if self.final_adjudicator_id in self.annotator_ids:
+        if (
+            self.final_adjudicator_id is not None
+            and self.final_adjudicator_id in self.annotator_ids
+        ):
             raise ContractValidationError(
                 "adjudicator must be independent from annotators"
             )
         _optional_text(self.final_adjudicator_id, "final_adjudicator_id")
         _optional_text(self.adjudication_rationale, "adjudication_rationale")
         _datetime(self.finalisation_timestamp, "finalisation_timestamp")
+        if not self.acceptable_answer_boundaries:
+            raise ContractValidationError(
+                "gold annotations require acceptable-answer boundaries"
+            )
+        if not self.prohibited_unsupported_conclusions:
+            raise ContractValidationError(
+                "gold annotations require unsupported-conclusion boundaries"
+            )
+        for name in (
+            "material_risk_references",
+            "unsupported_conclusion_boundaries",
+        ):
+            value = getattr(self, name)
+            if not isinstance(value, tuple):
+                object.__setattr__(self, name, tuple(value))
+                value = getattr(self, name)
+            if any(
+                not isinstance(item, LinkedGovernanceReference) for item in value
+            ):
+                raise ContractValidationError(
+                    f"{name} must contain LinkedGovernanceReference values"
+                )
+        validate_annotation_references(self)
+
+
+def validate_annotation_references(
+    annotation: Any,
+    *,
+    require_hardened_boundaries: bool = False,
+) -> None:
+    """Resolve every evidence, fact, calculation, warning, risk, and boundary link."""
+    evidence_ids = [item.evidence_id for item in annotation.evidence_references]
+    fact_ids = [item.fact_id for item in annotation.canonical_facts]
+    calculation_ids = [
+        item.calculation_id for item in annotation.expected_calculations
+    ]
+    warning_ids = [item.warning_id for item in annotation.expected_warnings]
+    _unique(evidence_ids, "evidence IDs")
+    _unique(fact_ids, "fact IDs")
+    _unique(calculation_ids, "calculation IDs")
+    _unique(warning_ids, "warning IDs")
+    evidence_set = set(evidence_ids)
+    fact_set = set(fact_ids)
+    calculation_set = set(calculation_ids)
+    for fact in annotation.canonical_facts:
+        missing_evidence = set(fact.evidence_ids) - evidence_set
+        if missing_evidence:
+            raise ContractValidationError(
+                "canonical fact evidence IDs must resolve within the annotation"
+            )
+        missing_sources = set(fact.source_fact_ids) - fact_set
+        if missing_sources:
+            raise ContractValidationError(
+                "canonical fact source fact IDs must resolve within the annotation"
+            )
+        if fact.fact_id in fact.source_fact_ids:
+            raise ContractValidationError(
+                "canonical fact derivations cannot reference themselves"
+            )
+    for calculation in annotation.expected_calculations:
+        if set(calculation.source_fact_ids) - fact_set:
+            raise ContractValidationError(
+                "calculation source fact IDs must resolve within the annotation"
+            )
+    for warning in annotation.expected_warnings:
+        if not warning.evidence_ids:
+            raise ContractValidationError(
+                "warning evidence cannot be empty"
+            )
+        if set(warning.evidence_ids) - evidence_set:
+            raise ContractValidationError(
+                "warning evidence IDs must resolve within the annotation"
+            )
+    for collection_name in (
+        "material_risk_references",
+        "unsupported_conclusion_boundaries",
+    ):
+        references = getattr(annotation, collection_name)
+        _unique(
+            [item.reference_id for item in references],
+            f"{collection_name} IDs",
+        )
+        for reference in references:
+            if set(reference.evidence_ids) - evidence_set:
+                raise ContractValidationError(
+                    f"{collection_name} evidence IDs must resolve"
+                )
+            if set(reference.fact_ids) - fact_set:
+                raise ContractValidationError(
+                    f"{collection_name} fact IDs must resolve"
+                )
+            if set(reference.calculation_ids) - calculation_set:
+                raise ContractValidationError(
+                    f"{collection_name} calculation IDs must resolve"
+                )
+    if require_hardened_boundaries:
+        if annotation.material_risks and not annotation.material_risk_references:
+            raise ContractValidationError(
+                "material risks require machine-resolvable evidence references"
+            )
+        if not annotation.unsupported_conclusion_boundaries:
+            raise ContractValidationError(
+                "unsupported conclusions require machine-resolvable boundaries"
+            )
+
+
+def _material_disagreement_fields(
+    first: AnnotationRecord,
+    second: AnnotationRecord,
+) -> Tuple[str, ...]:
+    fields = []
+    if first.task_stratum != second.task_stratum:
+        fields.append("task_stratum")
+    if first.document_type != second.document_type:
+        fields.append("document_type")
+    if first.canonical_facts != second.canonical_facts:
+        fields.append("canonical_facts")
+    if first.expected_calculations != second.expected_calculations:
+        fields.append("expected_calculations")
+    if first.expected_warnings != second.expected_warnings:
+        fields.append("expected_warnings")
+    if {
+        item.evidence_id for item in first.evidence_references
+    } != {
+        item.evidence_id for item in second.evidence_references
+    }:
+        fields.append("evidence_references")
+    if first.material_risks != second.material_risks:
+        fields.append("material_risks")
+    if (
+        first.prohibited_unsupported_conclusions
+        != second.prohibited_unsupported_conclusions
+    ):
+        fields.append("unsupported_conclusions")
+    if set(first.acceptable_response_variations) != set(
+        second.acceptable_response_variations
+    ):
+        fields.append("acceptable_answer_boundaries")
+    return tuple(fields)
 
 
 @dataclass(frozen=True)
@@ -1149,7 +1590,7 @@ class AnnotationBundle:
 
     def __post_init__(self) -> None:
         _semver(self.schema_version, "schema_version")
-        if self.schema_version != ANNOTATION_SCHEMA_VERSION:
+        if self.schema_version not in SUPPORTED_ANNOTATION_SCHEMA_VERSIONS:
             raise ContractValidationError("annotation schema version mismatch")
         _non_blank(self.bundle_id, "bundle_id")
         if not isinstance(self.lifecycle_class, LifecycleClass):
@@ -1201,10 +1642,21 @@ class AnnotationBundle:
                 raise ContractValidationError(
                     "annotation finalisation requires a completed assignment"
                 )
+            if (
+                annotation.annotation_schema_version != self.schema_version
+                or assignment.annotation_schema_version != self.schema_version
+            ):
+                raise ContractValidationError(
+                    "annotation schema version mismatch: bundle versions must be consistent"
+                )
         by_record: Dict[str, list] = {}
         for annotation in self.annotations:
             by_record.setdefault(annotation.record_id, []).append(annotation)
         for gold in self.gold_annotations:
+            if gold.annotation_version != self.schema_version:
+                raise ContractValidationError(
+                    "gold annotation version must match bundle schema version"
+                )
             values = by_record.get(gold.record_id, [])
             if len({item.annotator_id for item in values}) < 2:
                 raise ContractValidationError(
@@ -1248,10 +1700,23 @@ class AnnotationBundle:
             LifecycleClass.PILOT_BENCHMARK,
             LifecycleClass.MAIN_BENCHMARK,
         ):
-            for record_id, values in by_record.items():
-                if len({item.annotator_id for item in values}) < 2:
+            benchmark_record_ids = {
+                item.record_id for item in self.assignments
+            } | set(by_record)
+            gold_by_record = {
+                item.record_id: item for item in self.gold_annotations
+            }
+            decisions_by_record = {
+                item.record_id: item for item in self.adjudications
+            }
+            for record_id in sorted(benchmark_record_ids):
+                values = by_record.get(record_id, [])
+                if len(values) != 2 or len(
+                    {item.annotator_id for item in values}
+                ) != 2:
                     raise ContractValidationError(
-                        f"frozen benchmark record {record_id} requires dual annotation"
+                        f"benchmark record {record_id} requires exactly two "
+                        "completed independent annotations"
                     )
                 relevant_assignments = [
                     assignment_by_id[item.assignment_id] for item in values
@@ -1259,6 +1724,51 @@ class AnnotationBundle:
                 if any(not item.blind for item in relevant_assignments):
                     raise ContractValidationError(
                         "benchmark annotations must be blind before adjudication"
+                    )
+                gold = gold_by_record.get(record_id)
+                if gold is None:
+                    raise ContractValidationError(
+                        f"benchmark record {record_id} requires a final gold annotation"
+                    )
+                disagreements = _material_disagreement_fields(
+                    values[0],
+                    values[1],
+                )
+                decision = decisions_by_record.get(record_id)
+                if disagreements and decision is None:
+                    raise ContractValidationError(
+                        f"benchmark record {record_id} has material disagreement "
+                        "without adjudication"
+                    )
+                if disagreements:
+                    if gold.adjudication_status is not AdjudicationStatus.COMPLETED:
+                        raise ContractValidationError(
+                            "material disagreement requires completed adjudication"
+                        )
+                    if not set(disagreements).issubset(
+                        set(decision.disputed_fields)  # type: ignore[union-attr]
+                    ):
+                        raise ContractValidationError(
+                            "adjudication must cover every material disagreement field"
+                        )
+                if not gold.agreement_metrics:
+                    raise ContractValidationError(
+                        "benchmark gold requires agreement report coverage"
+                    )
+                validate_annotation_references(
+                    gold,
+                    require_hardened_boundaries=(
+                        self.schema_version
+                        == HARDENED_ANNOTATION_SCHEMA_VERSION
+                    ),
+                )
+                for value in values:
+                    validate_annotation_references(
+                        value,
+                        require_hardened_boundaries=(
+                            self.schema_version
+                            == HARDENED_ANNOTATION_SCHEMA_VERSION
+                        ),
                     )
 
 
@@ -1305,6 +1815,13 @@ class DatasetSplitPolicy:
     leakage_threshold: Decimal
     amendment_process: str
     amendment_id: Optional[str]
+    field_registry_version: str = "1.0.0"
+    balance_tolerance: Decimal = Decimal("1")
+    required_pilot_strata: Tuple[str, ...] = field(default_factory=tuple)
+    amendment_reason: Optional[str] = None
+    amendment_reviewer_id: Optional[str] = None
+    amendment_timestamp: Optional[datetime] = None
+    previous_assignment_sha256: Optional[str] = None
 
     def __post_init__(self) -> None:
         _semver(self.policy_version, "policy_version")
@@ -1350,6 +1867,7 @@ class DatasetSplitPolicy:
             "balancing_fields",
             "grouping_fields",
             "protected_holdout_rules",
+            "required_pilot_strata",
         ):
             if not isinstance(getattr(self, name), tuple):
                 object.__setattr__(
@@ -1359,6 +1877,20 @@ class DatasetSplitPolicy:
                 )
         if not self.grouping_fields:
             raise ContractValidationError("grouping_fields cannot be empty")
+        _unique(self.balancing_fields, "balancing fields")
+        _unique(self.grouping_fields, "grouping fields")
+        unsupported_balancing = set(self.balancing_fields) - SUPPORTED_BALANCING_FIELDS
+        if unsupported_balancing:
+            raise ContractValidationError(
+                "unsupported balancing field: "
+                + ", ".join(sorted(unsupported_balancing))
+            )
+        unsupported_grouping = set(self.grouping_fields) - SUPPORTED_GROUPING_FIELDS
+        if unsupported_grouping:
+            raise ContractValidationError(
+                "unsupported grouping field: "
+                + ", ".join(sorted(unsupported_grouping))
+            )
         if isinstance(self.random_seed, bool) or not isinstance(self.random_seed, int):
             raise ContractValidationError("random assignment requires a recorded seed")
         if self.random_seed < 0:
@@ -1374,6 +1906,37 @@ class DatasetSplitPolicy:
             )
         _non_blank(self.amendment_process, "amendment_process")
         _optional_text(self.amendment_id, "amendment_id")
+        _semver(self.field_registry_version, "field_registry_version")
+        _require_decimal(self.balance_tolerance, "balance_tolerance")
+        if self.balance_tolerance < 0:
+            raise ContractValidationError("balance_tolerance cannot be negative")
+        for name in ("amendment_reason", "amendment_reviewer_id"):
+            _optional_text(getattr(self, name), name)
+        if self.amendment_timestamp is not None:
+            _datetime(self.amendment_timestamp, "amendment_timestamp")
+        if self.previous_assignment_sha256 is not None:
+            _sha256(
+                self.previous_assignment_sha256,
+                "previous_assignment_sha256",
+            )
+        amendment_metadata = (
+            self.amendment_reason,
+            self.amendment_reviewer_id,
+            self.amendment_timestamp,
+            self.previous_assignment_sha256,
+        )
+        if self.amendment_id is None and any(
+            item is not None for item in amendment_metadata
+        ):
+            raise ContractValidationError(
+                "amendment metadata requires an amendment_id"
+            )
+        if self.amendment_id is not None and any(
+            item is None for item in amendment_metadata
+        ):
+            raise ContractValidationError(
+                "amendments require reason, reviewer, timestamp, and previous assignment hash"
+            )
         if any(
             item.protected_holdout for item in self.split_allocations
         ) and not self.protected_holdout_rules:
@@ -1393,6 +1956,10 @@ class DatasetSplitAssignment:
     assignment_digest: str
     protected_holdout: bool
     amendment_id: Optional[str]
+    previous_assignment_digest: Optional[str] = None
+    amendment_reason: Optional[str] = None
+    amendment_reviewer_id: Optional[str] = None
+    amendment_timestamp: Optional[datetime] = None
 
     def __post_init__(self) -> None:
         for name in ("record_id", "assigned_split", "assignment_reason"):
@@ -1411,10 +1978,15 @@ class DatasetSplitAssignment:
         _sha256(self.assignment_digest, "assignment_digest")
         _bool(self.protected_holdout, "protected_holdout")
         _optional_text(self.amendment_id, "amendment_id")
-        if self.amendment_id is not None and not self.protected_holdout:
-            raise ContractValidationError(
-                "assignment amendments are reserved for protected holdout changes"
+        if self.previous_assignment_digest is not None:
+            _sha256(
+                self.previous_assignment_digest,
+                "previous_assignment_digest",
             )
+        for name in ("amendment_reason", "amendment_reviewer_id"):
+            _optional_text(getattr(self, name), name)
+        if self.amendment_timestamp is not None:
+            _datetime(self.amendment_timestamp, "amendment_timestamp")
 
 
 @dataclass(frozen=True)
@@ -1448,6 +2020,44 @@ class SplitLevelCount:
 
 
 @dataclass(frozen=True)
+class LeakageDimensionReport:
+    dimension: str
+    executed: bool
+    input_count: int
+    inspected_count: int
+    coverage: Decimal
+    parameters: Tuple[str, ...]
+    finding_count: int
+    warnings: Tuple[str, ...]
+    status: str
+
+    def __post_init__(self) -> None:
+        for name in ("dimension", "status"):
+            _non_blank(getattr(self, name), name)
+        _bool(self.executed, "executed")
+        for name in ("input_count", "inspected_count", "finding_count"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ContractValidationError(f"{name} cannot be negative")
+        if self.inspected_count > self.input_count:
+            raise ContractValidationError(
+                "dimension inspected_count cannot exceed input_count"
+            )
+        _require_decimal(self.coverage, "coverage")
+        if self.coverage < 0 or self.coverage > 1:
+            raise ContractValidationError(
+                "dimension coverage must be between 0 and 1"
+            )
+        for name in ("parameters", "warnings"):
+            if not isinstance(getattr(self, name), tuple):
+                object.__setattr__(
+                    self,
+                    name,
+                    _strings(getattr(self, name), name),
+                )
+
+
+@dataclass(frozen=True)
 class LeakageAuditResult:
     audit_id: str
     dataset_version: str
@@ -1468,6 +2078,24 @@ class LeakageAuditResult:
     algorithm_version: str
     algorithm_parameters: Tuple[str, ...]
     timestamp: datetime
+    audit_digest: str = "0" * 64
+    registry_sha256: str = "0" * 64
+    eligible_record_set_sha256: str = "0" * 64
+    content_fingerprints_sha256: str = "0" * 64
+    group_identifiers_sha256: str = "0" * 64
+    assignments_sha256: str = "0" * 64
+    normalization_version: str = "1.0.0"
+    shingle_size: int = 3
+    near_duplicate_threshold: Decimal = Decimal("0.80")
+    exclusion_rules: Tuple[str, ...] = field(default_factory=tuple)
+    eligible_record_count: int = 0
+    inspected_record_count: int = 0
+    uninspectable_record_count: int = 0
+    coverage_ratio: Decimal = Decimal("0")
+    missing_coverage_reasons: Tuple[str, ...] = field(default_factory=tuple)
+    dimensions: Tuple[LeakageDimensionReport, ...] = field(default_factory=tuple)
+    qualification_status: str = "qualified"
+    registry_created_at: Optional[datetime] = None
 
     def __post_init__(self) -> None:
         for name in ("audit_id", "severity"):
@@ -1503,9 +2131,91 @@ class LeakageAuditResult:
                 )
         _bool(self.passed, "passed")
         _datetime(self.timestamp, "timestamp")
+        for name in (
+            "audit_digest",
+            "registry_sha256",
+            "eligible_record_set_sha256",
+            "content_fingerprints_sha256",
+            "group_identifiers_sha256",
+            "assignments_sha256",
+        ):
+            _sha256(getattr(self, name), name)
+        _semver(self.normalization_version, "normalization_version")
+        if (
+            isinstance(self.shingle_size, bool)
+            or not isinstance(self.shingle_size, int)
+            or self.shingle_size < 1
+        ):
+            raise ContractValidationError("shingle_size must be positive")
+        _require_decimal(
+            self.near_duplicate_threshold,
+            "near_duplicate_threshold",
+        )
+        if (
+            self.near_duplicate_threshold <= 0
+            or self.near_duplicate_threshold > 1
+        ):
+            raise ContractValidationError(
+                "near_duplicate_threshold must be greater than 0 and at most 1"
+            )
+        for name in ("exclusion_rules", "missing_coverage_reasons"):
+            if not isinstance(getattr(self, name), tuple):
+                object.__setattr__(
+                    self,
+                    name,
+                    _strings(getattr(self, name), name),
+                )
+        for name in (
+            "eligible_record_count",
+            "inspected_record_count",
+            "uninspectable_record_count",
+        ):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ContractValidationError(f"{name} cannot be negative")
+        if (
+            self.inspected_record_count + self.uninspectable_record_count
+            != self.eligible_record_count
+        ):
+            raise ContractValidationError(
+                "leakage coverage counts must reconcile"
+            )
+        _require_decimal(self.coverage_ratio, "coverage_ratio")
+        expected_coverage = (
+            Decimal("1")
+            if self.eligible_record_count == 0
+            else Decimal(self.inspected_record_count)
+            / Decimal(self.eligible_record_count)
+        )
+        if self.coverage_ratio != expected_coverage:
+            raise ContractValidationError(
+                "coverage_ratio must exactly match inspected eligibility coverage"
+            )
+        if not isinstance(self.dimensions, tuple):
+            object.__setattr__(self, "dimensions", tuple(self.dimensions))
+        if any(
+            not isinstance(item, LeakageDimensionReport)
+            for item in self.dimensions
+        ):
+            raise ContractValidationError(
+                "dimensions must contain LeakageDimensionReport values"
+            )
+        _non_blank(self.qualification_status, "qualification_status")
+        if self.registry_created_at is None:
+            raise ContractValidationError(
+                "registry_created_at must be recorded separately"
+            )
+        _datetime(self.registry_created_at, "registry_created_at")
         if self.passed and self.severity not in ("none", "warning"):
             raise ContractValidationError(
                 "passing leakage audits cannot have error severity"
+            )
+        if (
+            self.qualification_status == "unqualified_pass"
+            and (not self.passed or self.coverage_ratio != Decimal("1"))
+        ):
+            raise ContractValidationError(
+                "unqualified leakage pass requires complete coverage and no failures"
             )
 
 
@@ -1688,6 +2398,179 @@ ALLOWED_WORKFLOW_TRANSITIONS = {
 }
 
 
+def validate_lifecycle_integrity(
+    origin: LifecycleClass,
+    current: LifecycleClass,
+    transitions: Sequence[LifecycleTransition],
+) -> None:
+    """Ensure immutable origin and explicit class-transition history agree."""
+    forbidden_targets = {
+        LifecycleClass.ENGINEERING_FIXTURE: {
+            LifecycleClass.ANNOTATION_CALIBRATION,
+            LifecycleClass.PILOT_BENCHMARK,
+            LifecycleClass.MAIN_BENCHMARK,
+        },
+        LifecycleClass.ANNOTATION_CALIBRATION: {
+            LifecycleClass.PILOT_BENCHMARK,
+            LifecycleClass.MAIN_BENCHMARK,
+        },
+        LifecycleClass.PILOT_BENCHMARK: {
+            LifecycleClass.MAIN_BENCHMARK,
+        },
+        LifecycleClass.MAIN_BENCHMARK: set(),
+    }
+    if current is not origin and not transitions:
+        if origin is LifecycleClass.ENGINEERING_FIXTURE:
+            raise ContractValidationError(
+                "engineering fixtures cannot be relabelled or promoted to "
+                "calibration, pilot, or main benchmark evidence"
+            )
+        if (
+            origin is LifecycleClass.ANNOTATION_CALIBRATION
+            and current
+            in (
+                LifecycleClass.PILOT_BENCHMARK,
+                LifecycleClass.MAIN_BENCHMARK,
+            )
+        ):
+            raise ContractValidationError(
+                "annotation calibration origins cannot be relabelled or "
+                "promoted to pilot or main benchmark evidence"
+            )
+        raise ContractValidationError(
+            "current lifecycle differs from origin without transition history"
+        )
+    expected = origin
+    prior_timestamp = None
+    for transition in transitions:
+        if transition.from_lifecycle_class is not expected:
+            raise ContractValidationError(
+                "lifecycle transition history is not contiguous"
+            )
+        if transition.to_lifecycle_class in forbidden_targets[origin]:
+            if origin is LifecycleClass.ENGINEERING_FIXTURE:
+                raise ContractValidationError(
+                    "engineering fixtures cannot be promoted to calibration, "
+                    "pilot, or main benchmark evidence"
+                )
+            if origin is LifecycleClass.ANNOTATION_CALIBRATION:
+                raise ContractValidationError(
+                    "annotation calibration origins cannot be promoted to "
+                    "pilot or main benchmark evidence"
+                )
+            raise ContractValidationError(
+                "pilot benchmark origins cannot silently become main benchmark evidence"
+            )
+        if prior_timestamp is not None and transition.timestamp < prior_timestamp:
+            raise ContractValidationError(
+                "lifecycle transition timestamps must be chronological"
+            )
+        expected = transition.to_lifecycle_class
+        prior_timestamp = transition.timestamp
+    if expected is not current:
+        raise ContractValidationError(
+            "current lifecycle must agree with lifecycle transition history"
+        )
+
+
+def validate_record_state_reconciliation(
+    record: CandidateDatasetRecord,
+) -> None:
+    """Reject workflow, eligibility, and completion states that cannot coexist."""
+    pre_eligible = (
+        WorkflowState.CANDIDATE,
+        WorkflowState.PRIVACY_REVIEWED,
+    )
+    if record.workflow_state in pre_eligible:
+        if record.eligibility_status is not EligibilityStatus.PENDING:
+            raise ContractValidationError(
+                "candidate or privacy-reviewed workflow cannot be eligible"
+            )
+        if record.split_eligibility:
+            raise ContractValidationError(
+                "candidate or privacy-reviewed workflow cannot be split-ready"
+            )
+    elif record.workflow_state is WorkflowState.EXCLUDED:
+        if record.eligibility_status is not EligibilityStatus.EXCLUDED:
+            raise ContractValidationError(
+                "excluded workflow requires excluded eligibility"
+            )
+    elif record.workflow_state is WorkflowState.WITHDRAWN:
+        if record.eligibility_status is not EligibilityStatus.WITHDRAWN:
+            raise ContractValidationError(
+                "withdrawn workflow requires withdrawn eligibility"
+            )
+    elif record.eligibility_status is not EligibilityStatus.ELIGIBLE:
+        if record.split_eligibility:
+            raise ContractValidationError(
+                "excluded or withdrawn records cannot be split eligible"
+            )
+        raise ContractValidationError(
+            "post-review active workflow requires eligible status"
+        )
+    if (
+        record.eligibility_status is EligibilityStatus.ELIGIBLE
+        and record.acquisition_status is not AcquisitionStatus.ACQUIRED
+    ):
+        raise ContractValidationError(
+            "eligible records must have completed acquisition"
+        )
+
+    if record.workflow_state is WorkflowState.CANDIDATE:
+        if record.acquisition_status is not AcquisitionStatus.PROPOSED:
+            raise ContractValidationError(
+                "candidate workflow requires proposed acquisition"
+            )
+        if record.annotation_status is not AnnotationStatus.UNASSIGNED:
+            raise ContractValidationError(
+                "candidate workflow cannot have annotation progress"
+            )
+    if record.workflow_state in (
+        WorkflowState.INDEPENDENTLY_ANNOTATED,
+        WorkflowState.DISAGREEMENT_REVIEW,
+        WorkflowState.ADJUDICATED,
+    ) and record.annotation_status not in (
+        AnnotationStatus.COMPLETED,
+        AnnotationStatus.QUALITY_CHECKED,
+        AnnotationStatus.FROZEN,
+    ):
+        raise ContractValidationError(
+            "annotated workflow requires completed annotations"
+        )
+    if (
+        record.workflow_state is WorkflowState.DISAGREEMENT_REVIEW
+        and record.adjudication_status
+        not in (AdjudicationStatus.PENDING, AdjudicationStatus.IN_PROGRESS)
+    ):
+        raise ContractValidationError(
+            "disagreement review requires pending or in-progress adjudication"
+        )
+    if (
+        record.workflow_state is WorkflowState.ADJUDICATED
+        and record.adjudication_status is not AdjudicationStatus.COMPLETED
+    ):
+        raise ContractValidationError(
+            "adjudicated workflow requires completed adjudication"
+        )
+    if record.workflow_state is WorkflowState.QUALITY_CHECKED:
+        if record.annotation_status not in (
+            AnnotationStatus.QUALITY_CHECKED,
+            AnnotationStatus.FROZEN,
+        ):
+            raise ContractValidationError(
+                "quality-checked workflow requires quality-checked annotations"
+            )
+    if record.workflow_state is WorkflowState.FROZEN:
+        if record.annotation_status is not AnnotationStatus.FROZEN:
+            raise ContractValidationError(
+                "frozen workflow requires frozen annotations"
+            )
+        if not record.split_eligibility:
+            raise ContractValidationError(
+                "frozen benchmark records must remain split eligible"
+            )
+
+
 def validate_workflow_transition(
     current: WorkflowState, target: WorkflowState
 ) -> None:
@@ -1754,6 +2637,9 @@ def _consent_from_dict(data: Any) -> ConsentRecord:
 
 
 def _privacy_from_dict(data: Any) -> PrivacyReview:
+    if isinstance(data, Mapping):
+        data = dict(data)
+        data.setdefault("approved_exception", None)
     raw = _strict(data, PrivacyReview)
     try:
         classification = DataClassification(raw["data_classification"])
@@ -1784,10 +2670,71 @@ def _privacy_from_dict(data: Any) -> PrivacyReview:
         reviewed_at=_datetime(raw["reviewed_at"], "reviewed_at"),
         screening_flags=_strings(raw["screening_flags"], "screening_flags"),
         human_review_completed=raw["human_review_completed"],
+        approved_exception=(
+            None
+            if raw["approved_exception"] is None
+            else _privacy_exception_from_dict(raw["approved_exception"])
+        ),
+    )
+
+
+def _privacy_exception_from_dict(data: Any) -> PrivacyException:
+    raw = _strict(data, PrivacyException)
+    return PrivacyException(
+        exception_id=raw["exception_id"],
+        authority=raw["authority"],
+        rationale=raw["rationale"],
+        reviewer_id=raw["reviewer_id"],
+        approved_at=_datetime(raw["approved_at"], "approved_at"),
+        policy_version=raw["policy_version"],
+        provider_processing_approved=raw["provider_processing_approved"],
+    )
+
+
+def _lifecycle_transition_from_dict(data: Any) -> LifecycleTransition:
+    raw = _strict(data, LifecycleTransition)
+    return LifecycleTransition(
+        from_lifecycle_class=_enum(
+            raw["from_lifecycle_class"],
+            LifecycleClass,
+            "from_lifecycle_class",
+        ),
+        to_lifecycle_class=_enum(
+            raw["to_lifecycle_class"],
+            LifecycleClass,
+            "to_lifecycle_class",
+        ),
+        reason=raw["reason"],
+        actor_id=raw["actor_id"],
+        reviewer_id=raw["reviewer_id"],
+        timestamp=_datetime(raw["timestamp"], "timestamp"),
+        policy_version=raw["policy_version"],
+        supporting_artifact_reference=raw["supporting_artifact_reference"],
+        amendment_id=raw["amendment_id"],
+    )
+
+
+def _workflow_transition_from_dict(data: Any) -> WorkflowTransitionRecord:
+    raw = _strict(data, WorkflowTransitionRecord)
+    return WorkflowTransitionRecord(
+        from_state=_enum(raw["from_state"], WorkflowState, "from_state"),
+        to_state=_enum(raw["to_state"], WorkflowState, "to_state"),
+        reason=raw["reason"],
+        actor_id=raw["actor_id"],
+        reviewer_id=raw["reviewer_id"],
+        timestamp=_datetime(raw["timestamp"], "timestamp"),
+        policy_version=raw["policy_version"],
+        supporting_artifact_reference=raw["supporting_artifact_reference"],
+        amendment_id=raw["amendment_id"],
     )
 
 
 def candidate_record_from_dict(data: Any) -> CandidateDatasetRecord:
+    if isinstance(data, Mapping):
+        data = dict(data)
+        data.setdefault("lifecycle_transitions", [])
+        data.setdefault("workflow_transition_records", [])
+        data.setdefault("unresolved_grouping_fields", [])
     raw = _strict(data, CandidateDatasetRecord)
     return CandidateDatasetRecord(
         candidate_id=raw["candidate_id"],
@@ -1832,6 +2779,18 @@ def candidate_record_from_dict(data: Any) -> CandidateDatasetRecord:
         workflow_history=tuple(
             _enum(item, WorkflowState, "workflow_history")
             for item in raw["workflow_history"]
+        ),
+        lifecycle_transitions=tuple(
+            _lifecycle_transition_from_dict(item)
+            for item in raw["lifecycle_transitions"]
+        ),
+        workflow_transition_records=tuple(
+            _workflow_transition_from_dict(item)
+            for item in raw["workflow_transition_records"]
+        ),
+        unresolved_grouping_fields=_strings(
+            raw["unresolved_grouping_fields"],
+            "unresolved_grouping_fields",
         ),
     )
 
@@ -1925,6 +2884,20 @@ def _warning_from_dict(data: Any) -> ExpectedWarning:
     )
 
 
+def _linked_reference_from_dict(data: Any) -> LinkedGovernanceReference:
+    raw = _strict(data, LinkedGovernanceReference)
+    return LinkedGovernanceReference(
+        reference_id=raw["reference_id"],
+        description=raw["description"],
+        evidence_ids=_strings(raw["evidence_ids"], "evidence_ids"),
+        fact_ids=_strings(raw["fact_ids"], "fact_ids"),
+        calculation_ids=_strings(
+            raw["calculation_ids"],
+            "calculation_ids",
+        ),
+    )
+
+
 def _assignment_from_dict(data: Any) -> AnnotationAssignment:
     raw = _strict(data, AnnotationAssignment)
     return AnnotationAssignment(
@@ -1949,6 +2922,10 @@ def _assignment_from_dict(data: Any) -> AnnotationAssignment:
 
 
 def _annotation_from_dict(data: Any) -> AnnotationRecord:
+    if isinstance(data, Mapping):
+        data = dict(data)
+        data.setdefault("material_risk_references", [])
+        data.setdefault("unsupported_conclusion_boundaries", [])
     raw = _strict(data, AnnotationRecord)
     return AnnotationRecord(
         annotation_id=raw["annotation_id"],
@@ -1984,6 +2961,14 @@ def _annotation_from_dict(data: Any) -> AnnotationRecord:
         reviewer_notes=_strings(raw["reviewer_notes"], "reviewer_notes"),
         source_verified=raw["source_verified"],
         completed_at=_datetime(raw["completed_at"], "completed_at"),
+        material_risk_references=tuple(
+            _linked_reference_from_dict(item)
+            for item in raw["material_risk_references"]
+        ),
+        unsupported_conclusion_boundaries=tuple(
+            _linked_reference_from_dict(item)
+            for item in raw["unsupported_conclusion_boundaries"]
+        ),
     )
 
 
@@ -2024,6 +3009,10 @@ def _adjudication_from_dict(data: Any) -> AdjudicationRecord:
 
 
 def _gold_from_dict(data: Any) -> GoldAnnotation:
+    if isinstance(data, Mapping):
+        data = dict(data)
+        data.setdefault("material_risk_references", [])
+        data.setdefault("unsupported_conclusion_boundaries", [])
     raw = _strict(data, GoldAnnotation)
     return GoldAnnotation(
         record_id=raw["record_id"],
@@ -2061,6 +3050,14 @@ def _gold_from_dict(data: Any) -> GoldAnnotation:
         ),
         quality_checked=raw["quality_checked"],
         adjudication_rationale=raw["adjudication_rationale"],
+        material_risk_references=tuple(
+            _linked_reference_from_dict(item)
+            for item in raw["material_risk_references"]
+        ),
+        unsupported_conclusion_boundaries=tuple(
+            _linked_reference_from_dict(item)
+            for item in raw["unsupported_conclusion_boundaries"]
+        ),
     )
 
 
@@ -2095,6 +3092,15 @@ def _split_allocation_from_dict(data: Any) -> SplitAllocation:
 
 def split_policy_from_dict(data: Any) -> DatasetSplitPolicy:
     _no_absolute_local_path(data)
+    if isinstance(data, Mapping):
+        data = dict(data)
+        data.setdefault("field_registry_version", "1.0.0")
+        data.setdefault("balance_tolerance", "1")
+        data.setdefault("required_pilot_strata", [])
+        data.setdefault("amendment_reason", None)
+        data.setdefault("amendment_reviewer_id", None)
+        data.setdefault("amendment_timestamp", None)
+        data.setdefault("previous_assignment_sha256", None)
     raw = _strict(data, DatasetSplitPolicy)
     return DatasetSplitPolicy(
         policy_version=raw["policy_version"],
@@ -2119,10 +3125,33 @@ def split_policy_from_dict(data: Any) -> DatasetSplitPolicy:
         ),
         amendment_process=raw["amendment_process"],
         amendment_id=raw["amendment_id"],
+        field_registry_version=raw["field_registry_version"],
+        balance_tolerance=_decimal(
+            raw["balance_tolerance"],
+            "balance_tolerance",
+        ),
+        required_pilot_strata=_strings(
+            raw["required_pilot_strata"],
+            "required_pilot_strata",
+        ),
+        amendment_reason=raw["amendment_reason"],
+        amendment_reviewer_id=raw["amendment_reviewer_id"],
+        amendment_timestamp=(
+            None
+            if raw["amendment_timestamp"] is None
+            else _datetime(raw["amendment_timestamp"], "amendment_timestamp")
+        ),
+        previous_assignment_sha256=raw["previous_assignment_sha256"],
     )
 
 
 def split_assignment_from_dict(data: Any) -> DatasetSplitAssignment:
+    if isinstance(data, Mapping):
+        data = dict(data)
+        data.setdefault("previous_assignment_digest", None)
+        data.setdefault("amendment_reason", None)
+        data.setdefault("amendment_reviewer_id", None)
+        data.setdefault("amendment_timestamp", None)
     raw = _strict(data, DatasetSplitAssignment)
     return DatasetSplitAssignment(
         record_id=raw["record_id"],
@@ -2134,6 +3163,14 @@ def split_assignment_from_dict(data: Any) -> DatasetSplitAssignment:
         assignment_digest=raw["assignment_digest"],
         protected_holdout=raw["protected_holdout"],
         amendment_id=raw["amendment_id"],
+        previous_assignment_digest=raw["previous_assignment_digest"],
+        amendment_reason=raw["amendment_reason"],
+        amendment_reviewer_id=raw["amendment_reviewer_id"],
+        amendment_timestamp=(
+            None
+            if raw["amendment_timestamp"] is None
+            else _datetime(raw["amendment_timestamp"], "amendment_timestamp")
+        ),
     )
 
 
@@ -2187,7 +3224,10 @@ def preregistration_snapshot_from_dict(data: Any) -> PreregistrationSnapshot:
 
 DATASET_CONTRACT_TYPES = (
     SourceProvenance,
+    LifecycleTransition,
+    WorkflowTransitionRecord,
     ConsentRecord,
+    PrivacyException,
     PrivacyReview,
     CandidateDatasetRecord,
     GovernanceRegistry,
@@ -2196,6 +3236,7 @@ DATASET_CONTRACT_TYPES = (
     CanonicalFact,
     ExpectedCalculation,
     ExpectedWarning,
+    LinkedGovernanceReference,
     AnnotationRecord,
     AdjudicationRecord,
     AgreementMetric,
@@ -2206,6 +3247,7 @@ DATASET_CONTRACT_TYPES = (
     DatasetSplitAssignment,
     LeakagePair,
     SplitLevelCount,
+    LeakageDimensionReport,
     LeakageAuditResult,
     PreregistrationSnapshot,
 )
@@ -2284,7 +3326,7 @@ def load_split_assignments(path: Path) -> Tuple[DatasetSplitAssignment, ...]:
         raise ContractValidationError(
             "split assignments have invalid top-level fields"
         )
-    if data["schema_version"] != SCHEMA_VERSION:
+    if data["schema_version"] not in SUPPORTED_GOVERNANCE_SCHEMA_VERSIONS:
         raise ContractValidationError("unsupported split assignment schema_version")
     if not isinstance(data["assignments"], list):
         raise ContractValidationError("assignments must be an array")

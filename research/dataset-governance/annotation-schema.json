@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "2.0.0",
   "status": "development",
   "ground_truth_policy": "Canonical facts require deterministic or human verification against source evidence; model-only answers are not ground truth.",
   "unknown_value_policy": "Unknown values remain null or explicitly unknown and are never imputed.",
@@ -47,7 +47,9 @@
     "prohibited_unsupported_conclusions",
     "acceptable_response_variations",
     "annotation_confidence",
-    "reviewer_notes"
+    "reviewer_notes",
+    "material_risk_references",
+    "unsupported_conclusion_boundaries"
   ],
   "numeric_precision": "Decimal strings are preserved exactly; binary floating-point is not used for financial truth.",
   "calibration_single_annotation_fields": [
@@ -72,6 +74,9 @@
     "adjudication rationale where adjudicated",
     "independent adjudicator",
     "quality-control review",
-    "recorded schema version"
+    "recorded schema version",
+    "complete evidence, fact, source-fact, calculation, warning, material-risk, and unsupported-conclusion reference resolution",
+    "agreement-report coverage for every frozen record",
+    "final gold annotation and quality-control approval"
   ]
 }

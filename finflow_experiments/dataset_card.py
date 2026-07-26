@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 from collections import Counter
-from typing import Iterable
+from typing import Iterable, Optional
 
+from finflow_core.contracts import ContractValidationError
 from finflow_core.dataset_contracts import GovernanceRegistry
+from finflow_experiments.freeze_readiness import (
+    REQUIRED_ARTIFACTS,
+    FreezeReadinessReport,
+)
 
 
 def _items(values: Iterable[str]) -> str:
@@ -24,7 +29,7 @@ def _counts(values: Iterable[str]) -> str:
     )
 
 
-def render_dataset_card(registry: GovernanceRegistry) -> str:
+def _render_development_card(registry: GovernanceRegistry) -> str:
     records = tuple(registry.records)
     licences = []
     privacy = []
@@ -158,3 +163,175 @@ translation/reformat audit is required before a split is frozen.
 
 {_items(registry.version_history)}
 """
+
+
+def _render_frozen_card(
+    registry: GovernanceRegistry,
+    readiness_report: FreezeReadinessReport,
+) -> str:
+    if readiness_report.readiness_decision != "ready":
+        raise ContractValidationError(
+            "frozen dataset cards require a ready freeze-readiness report"
+        )
+    if (
+        readiness_report.target_dataset_id != registry.dataset_name
+        or readiness_report.target_dataset_version != registry.dataset_version
+    ):
+        raise ContractValidationError(
+            "freeze-readiness report targets a different dataset"
+        )
+    missing = set(REQUIRED_ARTIFACTS) - set(
+        readiness_report.evaluated_artifact_hashes
+    )
+    if missing:
+        raise ContractValidationError(
+            "frozen dataset card is missing supporting artifact hashes"
+        )
+
+    records = tuple(registry.records)
+    licences = []
+    privacy = []
+    restrictions = set(registry.redistribution_restrictions)
+    for record in records:
+        source = record.source_provenance
+        licence = (
+            source.licence_identifier
+            if source.licence_identifier is not None
+            else "project-generated synthetic; no external licence"
+        )
+        licences.append(
+            f"{record.candidate_id}: {licence}; analyse="
+            f"{str(source.permission_to_analyse).lower()}; redistribute="
+            f"{str(source.permission_to_redistribute).lower()}; "
+            "publish-derived-annotations="
+            f"{str(source.permission_to_publish_annotations).lower()}"
+        )
+        if not source.permission_to_redistribute:
+            restrictions.add(
+                f"{record.candidate_id}: source document redistribution is prohibited"
+            )
+        review = record.privacy_review
+        privacy.append(
+            f"{record.candidate_id}: {review.data_classification.value}; "
+            f"PII={review.pii_presence.value}; sensitive-financial="
+            f"{review.sensitive_financial_information_presence.value}; "
+            f"redaction={review.redaction_status.value}; "
+            f"decision={review.decision.value}; provider-processing="
+            f"{str(review.provider_processing_permission).lower()}"
+        )
+    hashes = "\n".join(
+        f"- `{name}`: `{digest}`"
+        for name, digest in sorted(
+            readiness_report.evaluated_artifact_hashes.items()
+        )
+    )
+    return f"""# Frozen dataset card: {registry.dataset_name}
+
+## Identity and verified lifecycle
+
+- Version: `{registry.dataset_version}`
+- Registry status: `{registry.status}`
+- Card mode: `frozen_release`
+- Target lifecycle: `{readiness_report.target_lifecycle}`
+- Governed records: {len(records)}
+- Freeze-readiness report: `{readiness_report.report_id}`
+- Freeze-readiness digest: `{readiness_report.readiness_digest}`
+- Evaluation timestamp: `{readiness_report.evaluation_timestamp}`
+
+This card is backed by a cross-artifact readiness decision. It is not a
+research result, a legal-compliance claim, or permission to redistribute
+source documents beyond the recorded rights.
+
+## Intended and prohibited uses
+
+{_items(registry.intended_uses)}
+
+Prohibited:
+
+{_items(registry.prohibited_uses)}
+
+## Source categories
+
+{_counts(item.source_provenance.source_type for item in records)}
+
+## Analysis, redistribution, and annotation-publication rights
+
+{_items(licences)}
+
+## Privacy and redaction review
+
+Automated screening remains an incomplete aid. Recorded human review,
+redaction, exception, and provider-processing decisions govern eligibility.
+
+{_items(privacy)}
+
+## Annotation, adjudication, and agreement coverage
+
+- Annotation records covered: {readiness_report.coverage.get("annotation_record_count", "Unresolved.")}
+- Agreement records covered: {readiness_report.coverage.get("agreement_record_count", "Unresolved.")}
+- Gold and quality-control evidence: verified by the readiness report.
+
+## Split and leakage evidence
+
+- Split policy and assignments: hash-verified and executable.
+- Leakage eligible records: {readiness_report.coverage.get("leakage_eligible_record_count", "Unresolved.")}
+- Leakage inspected records: {readiness_report.coverage.get("leakage_inspected_record_count", "Unresolved.")}
+- Leakage coverage: {readiness_report.coverage.get("leakage_coverage_ratio", "Unresolved.")}
+- Leakage status: unqualified pass required for this card mode.
+
+## Supporting artefact hashes
+
+{hashes}
+
+## Limitations and unresolved risks
+
+{_items(registry.limitations)}
+
+Known biases:
+
+{_items(registry.known_biases)}
+
+Unresolved information remains unresolved:
+
+{_items(registry.unresolved_fields)}
+
+## Retention, access, and redistribution
+
+Retention: {registry.retention_policy}
+
+Access:
+
+{_items(registry.access_restrictions)}
+
+Redistribution:
+
+{_items(sorted(restrictions))}
+
+## Version history
+
+{_items(registry.version_history)}
+"""
+
+
+def render_dataset_card(
+    registry: GovernanceRegistry,
+    *,
+    mode: str = "development",
+    readiness_report: Optional[FreezeReadinessReport] = None,
+) -> str:
+    """Render a development card or a verified frozen/release card."""
+    if mode == "development":
+        if readiness_report is not None:
+            raise ContractValidationError(
+                "development cards do not accept freeze-readiness evidence"
+            )
+        return _render_development_card(registry)
+    if mode in ("frozen", "release"):
+        if readiness_report is None:
+            raise ContractValidationError(
+                "frozen dataset cards require freeze-readiness evidence"
+            )
+        return _render_frozen_card(registry, readiness_report)
+    raise ContractValidationError(
+        "dataset card mode must be development, frozen, or release"
+    )

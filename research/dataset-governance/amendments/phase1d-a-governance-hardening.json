@@ -1,0 +1,44 @@
+{
+  "amendment_id": "phase1d-a-governance-hardening",
+  "amendment_version": "1.0.0",
+  "status": "implemented_pre_acquisition",
+  "recorded_at": "2026-07-26T00:00:00+00:00",
+  "previous_versions": {
+    "governance_schema": "1.0.0",
+    "lifecycle_policy": "1.0.0",
+    "privacy_policy": "1.0.0",
+    "licence_policy": "1.0.0",
+    "annotation_schema": "1.0.0",
+    "split_policy": "1.0.0",
+    "split_algorithm": "1.0.0",
+    "leakage_algorithm": "1.0.0"
+  },
+  "new_versions": {
+    "governance_schema": "2.0.0",
+    "lifecycle_policy": "2.0.0",
+    "privacy_policy": "2.0.0",
+    "licence_policy": "2.0.0",
+    "annotation_schema": "2.0.0",
+    "split_policy": "2.0.0",
+    "split_algorithm": "2.0.0",
+    "leakage_algorithm": "2.0.0"
+  },
+  "changed_invariants": [
+    "immutable lifecycle origin and documented transition history",
+    "workflow and eligibility state reconciliation",
+    "consent evaluation at a recorded timezone-aware timestamp",
+    "machine-readable PII, redaction, exclusion, and exception decisions",
+    "benchmark annotation, adjudication, gold, QC, and reference completeness",
+    "executable split-field registry and exact pilot-stratum identities",
+    "protected reassignment provenance",
+    "input-bound leakage identity and dimension-level coverage",
+    "cross-artifact freeze readiness",
+    "separate development and frozen dataset-card modes"
+  ],
+  "reason": "Adversarial Phase 1C review reproduced locally valid artefacts combining into globally invalid benchmark states. Real-data acquisition remains blocked until these invariants fail closed.",
+  "compatibility_impact": "Phase 1C schema 1.0.0 artefacts remain loadable as historical development evidence but cannot satisfy Phase 1D-A protected freeze readiness. Frozen or released states require the 2.0.0 governance and annotation contracts.",
+  "protocol_impact": "No research question, hypothesis, variant, metric family, sample plan, or statistical commitment changed. Protocol 0.1.0 remains draft_pre_registration.",
+  "preregistration_impact": "The candidate snapshot updates governance references only and remains preregistration_candidate.",
+  "real_data_admitted": false,
+  "research_results_added": false
+}

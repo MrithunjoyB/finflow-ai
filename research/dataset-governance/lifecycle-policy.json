@@ -1,5 +1,5 @@
 {
-  "policy_version": "1.0.0",
+  "policy_version": "2.0.0",
   "status": "development",
   "data_classes": {
     "engineering_fixture": {
@@ -57,7 +57,19 @@
     "excluded": [],
     "withdrawn": []
   },
-  "reclassification_policy": "Engineering fixtures and annotation calibration records cannot be relabelled into pilot or main benchmark evidence. A newly acquired record requires new provenance and lifecycle identity.",
+  "transition_record_requirements": [
+    "origin and current lifecycle class",
+    "contiguous previous and next state",
+    "reason",
+    "actor and independent reviewer",
+    "timezone-aware timestamp",
+    "policy version",
+    "supporting artefact reference",
+    "amendment identifier where applicable"
+  ],
+  "state_reconciliation_rule": "Eligibility, acquisition, annotation, adjudication, privacy, redaction, split-readiness, workflow history, and current state must describe one possible history; no Boolean alone grants eligibility.",
+  "terminal_state_rule": "Excluded and withdrawn records cannot be reactivated. Frozen records require a new dataset version and policy-approved amendment before any changed state can be admitted.",
+  "reclassification_policy": "Engineering fixtures cannot enter calibration, pilot, or main evidence. Annotation calibration cannot enter pilot or main evidence. Pilot records cannot silently become main evidence. Relabelling never erases origin; a newly acquired record requires new provenance and lifecycle identity.",
   "existing_fixture_mappings": [
     {
       "manifest_reference": "tests/fixtures/research/phase1b/manifest.json",

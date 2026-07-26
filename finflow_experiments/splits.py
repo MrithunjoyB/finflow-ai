@@ -24,7 +24,29 @@ from finflow_core.dataset_contracts import (
 from .leakage import related_pair_reasons
 
 
-ALGORITHM_VERSION = "1.0.0"
+ALGORITHM_VERSION = "2.0.0"
+LEGACY_ALGORITHM_VERSION = "1.0.0"
+PROTOCOL_PILOT_STRATA = (
+    "revenue_performance",
+    "expense_cost_control",
+    "invoice_payables",
+    "cashflow_liquidity",
+    "marketing_finance",
+    "mixed_ambiguous",
+)
+
+_GROUP_REASON_BY_FIELD = {
+    "document_fingerprint": "exact_document_hash",
+    "normalised_text_fingerprint": "normalised_text_hash",
+    "near_duplicate_text": "near_duplicate_text",
+    "entity_group_id": "entity_group",
+    "template_family_id": "template_family",
+    "source_family_id": "source_family",
+    "underlying_record_id": "underlying_record",
+    "reporting_period_with_entity": "reporting_period",
+    "generator_family_id": "generator_family",
+    "translation_group_id": "translation_or_reformat",
+}
 
 
 class _UnionFind:
@@ -45,14 +67,24 @@ class _UnionFind:
 
 
 def _related_components(
-    records: Sequence[CandidateDatasetRecord], threshold: Decimal
+    records: Sequence[CandidateDatasetRecord],
+    threshold: Decimal,
+    grouping_fields: Sequence[str],
 ) -> Tuple[Tuple[CandidateDatasetRecord, ...], ...]:
     ordered = sorted(records, key=lambda item: item.candidate_id)
     groups = _UnionFind(item.candidate_id for item in ordered)
     for index, first in enumerate(ordered):
         for second in ordered[index + 1 :]:
-            if related_pair_reasons(
-                first, second, near_duplicate_threshold=threshold
+            reasons = set(
+                related_pair_reasons(
+                    first,
+                    second,
+                    near_duplicate_threshold=threshold,
+                )
+            )
+            if any(
+                _GROUP_REASON_BY_FIELD[field] in reasons
+                for field in grouping_fields
             ):
                 groups.union(first.candidate_id, second.candidate_id)
     components: Dict[str, List[CandidateDatasetRecord]] = defaultdict(list)
@@ -110,12 +142,32 @@ def _assignment_digest(
             "deterministic group-first assignment; all related identifiers remain together"
         ),
         "policy_version": policy.policy_version,
+        "field_registry_version": policy.field_registry_version,
+        "balancing_fields": list(policy.balancing_fields),
+        "grouping_fields": list(policy.grouping_fields),
+        "balance_tolerance": str(policy.balance_tolerance),
         "seed": policy.random_seed,
         "protected_holdout": protected,
         "amendment_id": policy.amendment_id,
     }
     encoded = json.dumps(
         payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def assignment_set_digest(
+    assignments: Sequence[DatasetSplitAssignment],
+) -> str:
+    payload = [
+        dataset_contract_to_dict(item)
+        for item in sorted(assignments, key=lambda item: item.record_id)
+    ]
+    encoded = json.dumps(
+        payload,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
     ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
@@ -131,39 +183,117 @@ def _field_value(record: CandidateDatasetRecord, field: str) -> str:
     }
     if field not in values:
         raise ContractValidationError(f"unsupported balancing field: {field}")
-    return values[field]
+    value = values[field]
+    if value is not None:
+        return value
+    source_field = {
+        "entity_group": "entity_group_id",
+        "template_family": "template_family_id",
+    }.get(field)
+    if source_field in record.unresolved_grouping_fields:
+        return "__unknown__"
+    return "__not_applicable__"
 
 
 def _balance_report(
     records: Sequence[CandidateDatasetRecord],
     split_by_record: Mapping[str, str],
+    policy: DatasetSplitPolicy,
+    targets: Mapping[str, int],
 ) -> dict:
-    fields = (
-        "stratum",
-        "media_type",
-        "source_type",
-        "data_classification",
-        "entity_group",
-        "template_family",
-    )
     report = {}
-    for field in fields:
+    total = len(records)
+    for field in policy.balancing_fields:
         counts: Dict[str, Counter] = defaultdict(Counter)
+        overall = Counter()
         for record in records:
+            value = _field_value(record, field)
             counts[split_by_record[record.candidate_id]][
-                _field_value(record, field)
+                value
             ] += 1
+            overall[value] += 1
+        deviations = {}
+        for split, target in sorted(targets.items()):
+            deviations[split] = {}
+            for value, count in sorted(overall.items()):
+                expected = (
+                    Decimal(count) * Decimal(target) / Decimal(total)
+                )
+                deviations[split][value] = str(
+                    abs(Decimal(counts[split][value]) - expected)
+                )
         report[field] = {
-            split: dict(sorted(counter.items()))
-            for split, counter in sorted(counts.items())
+            "counts": {
+                split: dict(sorted(counter.items()))
+                for split, counter in sorted(counts.items())
+            },
+            "absolute_deviations": deviations,
+            "tolerance": str(policy.balance_tolerance),
         }
     return report
 
 
+def _validate_balance_tolerance(report: Mapping[str, dict]) -> None:
+    for field, details in report.items():
+        tolerance = Decimal(details["tolerance"])
+        for deviations in details["absolute_deviations"].values():
+            for deviation in deviations.values():
+                if Decimal(deviation) > tolerance:
+                    raise ContractValidationError(
+                        f"split balance tolerance exceeded for {field}"
+                    )
+
+
+def _group_value(
+    record: CandidateDatasetRecord,
+    field: str,
+) -> Optional[str]:
+    values = {
+        "document_fingerprint": record.document_fingerprint,
+        "normalised_text_fingerprint": record.normalised_text_fingerprint,
+        "near_duplicate_text": (
+            record.screening_text if record.screening_text is not None else None
+        ),
+        "entity_group_id": record.entity_group_id,
+        "template_family_id": record.template_family_id,
+        "source_family_id": record.source_provenance.source_family_id,
+        "underlying_record_id": record.underlying_record_id,
+        "reporting_period_with_entity": (
+            f"{record.entity_group_id}:{record.reporting_period}"
+            if record.entity_group_id is not None
+            and record.reporting_period is not None
+            else None
+        ),
+        "generator_family_id": record.generator_family_id,
+        "translation_group_id": record.translation_group_id,
+    }
+    return values[field]
+
+
+def _declared_group_ids(
+    record: CandidateDatasetRecord,
+    grouping_fields: Sequence[str],
+) -> Tuple[str, ...]:
+    values = []
+    for name in grouping_fields:
+        value = _group_value(record, name)
+        if value is not None:
+            if name == "near_duplicate_text":
+                value = record.normalised_text_fingerprint
+            values.append(f"{name}:{value}")
+    return tuple(values)
+
+
 def plan_split(
-    registry: GovernanceRegistry, policy: DatasetSplitPolicy
+    registry: GovernanceRegistry,
+    policy: DatasetSplitPolicy,
+    *,
+    previous_assignments: Sequence[DatasetSplitAssignment] = (),
 ) -> Tuple[Tuple[DatasetSplitAssignment, ...], dict]:
-    if policy.deterministic_algorithm_version != ALGORITHM_VERSION:
+    if policy.deterministic_algorithm_version not in (
+        LEGACY_ALGORITHM_VERSION,
+        ALGORITHM_VERSION,
+    ):
         raise ContractValidationError(
             f"unsupported split algorithm version: {policy.deterministic_algorithm_version}"
         )
@@ -188,6 +318,19 @@ def plan_split(
             "registry contains split-eligible records outside policy lifecycle classes"
         )
     allocations = tuple(policy.split_allocations)
+    protected_plan = any(item.protected_holdout for item in allocations)
+    if protected_plan:
+        for record in records:
+            unresolved = set(record.unresolved_grouping_fields)
+            for field in policy.grouping_fields:
+                if field in unresolved or (
+                    field == "near_duplicate_text"
+                    and record.screening_text is None
+                ):
+                    raise ContractValidationError(
+                        "protected split assignment is blocked by unresolved "
+                        f"grouping identity: {field}"
+                    )
     for allocation in allocations:
         if allocation.final_evaluation and any(
             item.lifecycle_class
@@ -202,13 +345,28 @@ def plan_split(
             )
     if any(item.lifecycle_class is LifecycleClass.PILOT_BENCHMARK for item in records):
         strata = Counter(item.proposed_stratum for item in records)
-        if len(records) != 60 or set(strata.values()) != {10} or len(strata) != 6:
+        declared_strata = (
+            policy.required_pilot_strata or PROTOCOL_PILOT_STRATA
+        )
+        if tuple(declared_strata) != PROTOCOL_PILOT_STRATA:
             raise ContractValidationError(
-                "a frozen pilot requires exactly 10 records in each of six strata"
+                "pilot policy must declare the exact six protocol strata by identity"
+            )
+        if (
+            len(records) != 60
+            or set(strata) != set(PROTOCOL_PILOT_STRATA)
+            or any(strata[item] != 10 for item in PROTOCOL_PILOT_STRATA)
+        ):
+            raise ContractValidationError(
+                "a frozen pilot requires exactly 10 records in each exact protocol stratum"
             )
     targets = _target_counts(len(records), allocations)
     components = sorted(
-        _related_components(records, policy.leakage_threshold),
+        _related_components(
+            records,
+            policy.leakage_threshold,
+            policy.grouping_fields,
+        ),
         key=lambda item: _stable_rank(policy.random_seed, item),
     )
     allocation_by_label = {item.split_label: item for item in allocations}
@@ -230,39 +388,80 @@ def plan_split(
         for record in component:
             split_by_record[record.candidate_id] = chosen
             assigned_counts[chosen] += 1
-    assignments = tuple(
-        DatasetSplitAssignment(
-            record_id=record.candidate_id,
-            assigned_split=split_by_record[record.candidate_id],
-            group_ids=record.related_group_ids,
-            assignment_reason=(
-                "deterministic group-first assignment; all related identifiers remain together"
-            ),
-            policy_version=policy.policy_version,
-            seed=policy.random_seed,
-            assignment_digest=_assignment_digest(
-                record,
-                split_by_record[record.candidate_id],
-                policy,
-                allocation_by_label[
-                    split_by_record[record.candidate_id]
-                ].protected_holdout,
-            ),
-            protected_holdout=allocation_by_label[
-                split_by_record[record.candidate_id]
-            ].protected_holdout,
-            amendment_id=policy.amendment_id,
+    if previous_assignments:
+        if policy.previous_assignment_sha256 != assignment_set_digest(
+            previous_assignments
+        ):
+            raise ContractValidationError(
+                "split policy previous assignment hash does not match supplied artefact"
+            )
+    previous_by_record = {
+        item.record_id: item for item in previous_assignments
+    }
+    created = []
+    for record in sorted(records, key=lambda item: item.candidate_id):
+        split_label = split_by_record[record.candidate_id]
+        protected = allocation_by_label[split_label].protected_holdout
+        old = previous_by_record.get(record.candidate_id)
+        protected_change = bool(
+            old is not None
+            and old.protected_holdout
+            and old.assigned_split != split_label
         )
-        for record in sorted(records, key=lambda item: item.candidate_id)
-    )
+        created.append(
+            DatasetSplitAssignment(
+                record_id=record.candidate_id,
+                assigned_split=split_label,
+                group_ids=_declared_group_ids(
+                    record,
+                    policy.grouping_fields,
+                ),
+                assignment_reason=(
+                    "deterministic group-first assignment; all related identifiers remain together"
+                ),
+                policy_version=policy.policy_version,
+                seed=policy.random_seed,
+                assignment_digest=_assignment_digest(
+                    record,
+                    split_label,
+                    policy,
+                    protected,
+                ),
+                protected_holdout=protected,
+                amendment_id=(
+                    policy.amendment_id if protected_change else None
+                ),
+                previous_assignment_digest=(
+                    old.assignment_digest if protected_change else None
+                ),
+                amendment_reason=(
+                    policy.amendment_reason if protected_change else None
+                ),
+                amendment_reviewer_id=(
+                    policy.amendment_reviewer_id
+                    if protected_change
+                    else None
+                ),
+                amendment_timestamp=(
+                    policy.amendment_timestamp if protected_change else None
+                ),
+            )
+        )
+    assignments = tuple(created)
+    if previous_assignments:
+        validate_protected_reassignment(previous_assignments, assignments)
+    balance = _balance_report(records, split_by_record, policy, targets)
+    _validate_balance_tolerance(balance)
     return assignments, {
-        "algorithm_version": ALGORITHM_VERSION,
+        "algorithm_version": policy.deterministic_algorithm_version,
         "policy_version": policy.policy_version,
+        "field_registry_version": policy.field_registry_version,
         "seed": policy.random_seed,
         "target_counts": dict(sorted(targets.items())),
         "actual_counts": dict(sorted(assigned_counts.items())),
         "related_component_count": len(components),
-        "balance": _balance_report(records, split_by_record),
+        "balance": balance,
+        "balance_tolerance_enforced": True,
     }
 
 
@@ -273,18 +472,29 @@ def validate_protected_reassignment(
     current_by_record = {item.record_id: item for item in current}
     for old in previous:
         new = current_by_record.get(old.record_id)
+        if old.protected_holdout and new is None:
+            raise ContractValidationError(
+                "protected holdout records cannot disappear from a replacement plan"
+            )
         if (
             old.protected_holdout
             and new is not None
             and old.assigned_split != new.assigned_split
-            and (
+        ):
+            if (
                 new.amendment_id is None
                 or new.policy_version == old.policy_version
-            )
-        ):
-            raise ContractValidationError(
-                "protected holdout assignments require a versioned amendment"
-            )
+                or new.previous_assignment_digest != old.assignment_digest
+                or not new.amendment_reason
+                or not new.amendment_reviewer_id
+                or new.amendment_timestamp is None
+                or new.assignment_digest == old.assignment_digest
+            ):
+                raise ContractValidationError(
+                    "protected holdout assignments require the previous plan, "
+                    "a versioned amendment, reason, reviewer, timestamp, and "
+                    "new assignment digest"
+                )
 
 
 def load_policy(path: Path) -> DatasetSplitPolicy:

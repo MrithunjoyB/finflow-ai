@@ -1,5 +1,5 @@
 {
-  "policy_version": "1.0.0",
+  "policy_version": "2.0.0",
   "status": "development",
   "screening_categories": [
     "direct identifiers",
@@ -17,6 +17,14 @@
   "automated_screening_role": "Screening aid only; it is incomplete and is not a legal determination.",
   "human_review_rule": "Every non-synthetic candidate requires documented human privacy review before eligibility.",
   "redaction_rule": "A record requiring redaction remains ineligible until redaction is complete and reviewed.",
+  "decision_matrix": {
+    "no_pii_or_sensitive_content": "Redaction may be not_required after documented human review.",
+    "suspected_pii_or_sensitive_content": "Exclude, complete redaction, or record a formally approved exception before eligibility.",
+    "confirmed_pii_or_sensitive_content": "Exclude, complete redaction, or record a formally approved exception before eligibility.",
+    "redaction_required": "Eligibility is blocked until completed unless a policy-authorised exception records authority, rationale, reviewer, timestamp, version, and provider-processing scope.",
+    "exception": "An exception is invalid without authority, rationale, reviewer identity, timezone-aware approval timestamp, policy version, and an explicit provider-processing decision."
+  },
+  "consent_evaluation_rule": "Required consent is evaluated at a recorded timezone-aware review or freeze timestamp. Granted status, non-expired explicit expiry, and exact target-use scope are required; unknown expiry is conservatively ineligible.",
   "provider_processing_rule": "Provider-processing permission is an explicit boolean and is never inferred from general analysis permission.",
   "retention_rule": "Each candidate records a retention policy and, where applicable, a deletion deadline.",
   "withdrawal_rule": "Withdrawn records leave all split pools; audit metadata is retained only to the extent legally and ethically permitted.",
