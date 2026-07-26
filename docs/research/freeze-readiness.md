@@ -33,6 +33,22 @@ Invalid, incomplete, qualified, or not-ready states return non-zero. The
 synthetic successful fixture is an engineering simulation only; it is
 explicitly prohibited from becoming pilot or main-study evidence.
 
-Dataset cards have separate modes. Development cards preserve unresolved
-information. Frozen/release cards require a `ready` report targeting the exact
-dataset version and embed every load-bearing artefact hash.
+## Phase 1D-A.1 correction
+
+Manifest schema `2.0.0` additionally binds exact target use, target mode,
+sorted record IDs, requested card mode, lifecycle lineage, the real split-field
+registry, and clean code provenance. Code identity is the latest commit
+affecting the load-bearing research modules, paired with a clean relevant
+worktree and exact source-tree digest. Persisted leakage is strictly typed and
+compared field-for-field with complete recomputation.
+
+Governance schema `3.0.0` represents intended, prohibited, and consent-scoped
+uses as canonical machine identifiers. Readiness requires an exact intended-use
+match and rejects an exact prohibited-use match, avoiding descriptive-text
+aliases in the executable permission decision.
+
+Frozen cards now consume a
+[`VerifiedFreezeContext`](verified-freeze-context.md), not a detached report or
+paths. Development cards remain conservative; release mode is disabled pending
+release-specific governance. Decision precedence is defined in
+[readiness decision semantics](readiness-decision-semantics.md).

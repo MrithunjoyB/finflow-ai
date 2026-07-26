@@ -18,7 +18,9 @@ Small businesses, freelancers, student startups, and small finance teams spend h
 
 FinFlow compresses that workflow into a guided multi-agent pipeline:
 
-Upload PDF/CSV/TXT -> FinFlow parses content -> task router detects workflow -> selected AI agents analyze -> evaluator checks quality -> synthesis agent generates final report.
+Upload PDF/CSV/TXT -> FinFlow parses content -> task router detects workflow -> selected AI agents analyze -> the legacy evaluator performs prototype keyword and completeness checks -> synthesis agent generates final report.
+
+The legacy evaluator does not establish factual correctness or evidence grounding.
 
 The system keeps the 9-agent AI corporation concept while adding runtime routing, trace logging, demo mode, and a clearer API contract.
 

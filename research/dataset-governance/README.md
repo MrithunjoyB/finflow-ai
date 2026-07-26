@@ -1,8 +1,9 @@
 # Dataset governance
 
-Current governance semantics are version `2.0.0`; the transition from Phase 1C
-is recorded in
-`amendments/phase1d-a-governance-hardening.json`. Version `1.0.0` development
+Current evidence-bound governance semantics are version `3.0.0`; the bounded
+correction is recorded in
+`amendments/phase1d-a1-evidence-binding.json`. The transition from Phase 1C
+remains recorded in `amendments/phase1d-a-governance-hardening.json`. Version `1.0.0` development
 artefacts remain historical evidence but cannot satisfy protected freeze
 readiness.
 
@@ -24,6 +25,9 @@ Machine-readable policies:
   fields and dual-review requirements.
 - `split-policy.json` records the future 60-record pilot freeze without
   acquiring any pilot record or fixing main-study proportions.
+- `split-field-registry.json` defines executable field types, extraction
+  sources, grouping/balancing behavior, missing/unknown rules, protected
+  boundary relevance, and algorithm compatibility.
 - `privacy-policy.json` records screening, human review, redaction, processing,
   and retention controls.
 - `licence-policy.json` separates analysis, redistribution, and derived-

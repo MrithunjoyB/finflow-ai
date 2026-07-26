@@ -21,3 +21,10 @@ Any future semantic change requires another amendment. Protected split
 reassignment additionally requires the previous assignment artefact, a new
 policy version, reason, reviewer, timezone-aware timestamp, prior assignment
 digest, and changed assignment digest.
+
+Phase 1D-A.1 advances governance, lifecycle, privacy, licence, annotation, and
+split semantics to `3.0.0`; manifest/readiness schemas advance to `2.0.0`.
+The bounded correction is recorded in
+`research/dataset-governance/amendments/phase1d-a1-evidence-binding.json`.
+It records the migrated synthetic fixture and unchanged protocol and
+preregistration meaning. The Phase 1D-A amendment remains unchanged history.

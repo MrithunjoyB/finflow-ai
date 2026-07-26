@@ -5,6 +5,9 @@ Phase 1D-A governance hardening is documented in:
 - [Cross-artifact freeze readiness](freeze-readiness.md)
 - [Governance integrity invariants](governance-integrity.md)
 - [Governance policy amendments](policy-amendments.md)
+- [Verified freeze context](verified-freeze-context.md)
+- [Evidence-bound dataset cards](evidence-bound-dataset-cards.md)
+- [Readiness decision semantics](readiness-decision-semantics.md)
 
 The project remains pre-acquisition and pre-registration. These controls are
 engineering evidence, not pilot data or research results. Phase 1D-B remains

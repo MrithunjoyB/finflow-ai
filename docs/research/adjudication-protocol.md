@@ -30,3 +30,13 @@ precision/recall/F1 for evidence and warnings, tolerance-aware numeric
 agreement, absolute and relative differences, disagreement counts, and
 field-level missingness. One statistic is never forced onto incompatible field
 types, and undefined cases remain null with warnings.
+
+Phase 1D-A.1 additionally requires same-record annotation identities, a stable
+adjudication ID and schema version, exact disputed/resolved fields, and no
+duplicate decision. Adjudicated gold records embed the adjudication ID, digest,
+and resolved fields. Each resolved field selects one cited independent
+annotation as its machine-readable value source; final material labels, facts,
+evidence, calculations, warnings, risks, and boundaries must match that
+selection. The persisted agreement report is typed, timestamped,
+bundle-digest-bound, record-set exact, and compared with metric and warning
+recomputation.

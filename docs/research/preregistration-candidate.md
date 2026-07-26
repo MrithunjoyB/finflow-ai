@@ -35,3 +35,8 @@ The candidate is
 [`research/dataset-governance/preregistration-candidate.json`](../../research/dataset-governance/preregistration-candidate.json).
 Any policy edit invalidates its hash until an intentional new snapshot version
 is created.
+
+Phase 1D-A.1 refreshes governance references to semantic version `3.0.0` and
+adds the real split-field-registry hash. Protocol `0.1.0`, status
+`draft_pre_registration`, snapshot status `preregistration_candidate`, and the
+absence of result claims remain unchanged.

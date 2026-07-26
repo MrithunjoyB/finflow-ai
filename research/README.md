@@ -6,6 +6,11 @@ freeze-readiness evidence without changing protocol `0.1.0`, admitting real
 data, or implementing V1-V6. See
 [`docs/research/freeze-readiness.md`](../docs/research/freeze-readiness.md).
 
+Phase 1D-A.1 binds that gate to a read-once verified context, strict
+policy/agreement/lineage contracts, exact target semantics, complete leakage
+recomputation, executable split targets, and clean code provenance. It remains
+pre-acquisition and makes no research-result claim.
+
 Phase 1A establishes research definitions and future runtime contracts without
 changing the audited prototype pipeline.
 

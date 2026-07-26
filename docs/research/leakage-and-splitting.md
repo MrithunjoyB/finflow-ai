@@ -39,3 +39,34 @@ amendment record.
 The Phase 1C split policy freezes only the future pilot rule:
 [`research/dataset-governance/split-policy.json`](../../research/dataset-governance/split-policy.json).
 No pilot assignment exists in Phase 1C.
+
+## Evidence-bound correction
+
+Phase 1D-A.1 uses the typed, hashed
+`research/dataset-governance/split-field-registry.json`; a version string alone
+is insufficient. Fixed and proportional targets must be met exactly by the
+current algorithm, and grouped infeasibility fails explicitly. Assignment
+digests bind every declared grouping/balancing value, lifecycle, stratum,
+content fingerprint, unresolved state, policy/field-registry/algorithm
+version, seed, and prior assignment digest.
+
+For proportional policies, allocations except the final declared split use
+floor rounding in policy order and the final split receives the exact
+remainder. The resulting integer target counts are mandatory. Version `3.0.0`
+does not support an implicit tolerance or undocumented allocation deviation.
+
+Declared protected replacement intent makes the complete prior assignment
+artefact mandatory. Old/new policy versions, old assignment digest, changed
+record IDs, reviewer, reason, and timestamp are checked; unchanged records
+remain auditable in both complete artefacts.
+
+Persisted leakage uses a strict typed contract and must equal full
+recomputation: outcome, qualification, counts, coverage, every dimension,
+parameters, findings, warnings, exclusions, algorithms, normalization,
+threshold, shingle size, assignments, and registry/content/group fingerprints.
+Only a complete `unqualified_pass` is ready.
+
+For `audit-leakage`, exit code `0` means an unqualified pass, `4` means a
+qualified, incomplete, or failed audit, and `2` means invalid input. Human
+output names qualification, coverage, and skipped dimensions; JSON retains the
+exact typed result fields.

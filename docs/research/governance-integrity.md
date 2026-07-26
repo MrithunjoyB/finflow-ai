@@ -13,6 +13,12 @@ carry actor/reviewer, reason, timezone-aware timestamp, policy version,
 supporting artefact, and amendment metadata for every workflow transition.
 Current state must match the complete history.
 
+Phase 1D-A.1 adds a lineage artefact binding registry/version identity,
+immutable origin, lifecycle and workflow history digests, reviewer, reason,
+timestamp, policy version, amendment, and prior-state digests. The
+machine-readable lifecycle policy is authoritative for schema-3 transitions;
+hard-coded transition behavior is isolated to legacy schema compatibility.
+
 Eligibility, acquisition, privacy, redaction, annotation, adjudication,
 workflow, and split-readiness must describe one possible state. Candidate and
 privacy-review states cannot be eligible or split-ready. Excluded and withdrawn
@@ -30,6 +36,9 @@ timestamp, never the process wall clock. Granted status, explicit non-expired
 expiry, and exact target-use scope are mandatory. Pending, denied, expired, or
 withdrawn status blocks eligibility. Unknown expiry is conservatively
 ineligible.
+
+Date-only expiry uses the exclusive start of the following UTC day, so
+equivalent instants expressed with different offsets behave identically.
 
 ## Privacy and redaction matrix
 
@@ -54,6 +63,13 @@ field coverage. Freeze requires a QC-approved gold record and agreement-report
 coverage. Evidence IDs, fact IDs, source-fact derivations, calculations,
 warnings, material risks, and unsupported-conclusion boundaries must resolve.
 Calibration keeps reduced, versioned rules and remains calibration-only.
+
+Annotation IDs must belong to the adjudicated record and duplicate decisions
+fail. Adjudicated gold binds the adjudication ID, full adjudication digest, and
+exact resolved fields. Each field resolution selects one cited independent
+annotation, and the final material gold value must match that selection. The
+typed agreement report is bound to the annotation bundle and compared with
+metric and warning recomputation.
 
 ## Deferred security boundary
 
