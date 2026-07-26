@@ -6,6 +6,10 @@ FinFlow AI Corporation is a task-routed multi-agent finance operations prototype
 
 The project is designed for public portfolio review, internship applications, hackathon judging, and startup-style evaluation. It is not a production finance platform yet, but it demonstrates the core architecture behind a traceable agentic AI workflow.
 
+## Research Rebuild
+
+The professional research study, **FinFlow: Evidence-Grounded, Cost-Aware Routing for Financial Document Analysis**, is under construction. Phase 1A defines the [draft research protocol](research/protocol.json), [research documentation index](docs/research/README.md), [claim ledger](research/claim_ledger.json), and isolated [typed research contracts](finflow_core/). No comparative result has yet been demonstrated, and academic novelty is unverified pending literature review. The audited legacy prototype remains preserved by the `prototype-v1-audited` tag and `archive/prototype-ui` branch.
+
 ## Problem
 
 Small businesses, freelancers, student startups, and small finance teams spend hours manually reading invoices, CSV exports, expenses, and finance reports. These workflows often involve repeated document review, manual categorization, spreadsheet checking, and delayed decision-making.

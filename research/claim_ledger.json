@@ -1,0 +1,293 @@
+{
+  "ledger_version": "0.1.0",
+  "status": "active_pre_results",
+  "last_audited_against_commit": "9843eaf258cbb271b5615a26fa59d51eb8d195f1",
+  "allowed_categories": [
+    "verified_implemented",
+    "prototype_only",
+    "planned",
+    "hypothesis",
+    "unverified",
+    "limitation",
+    "result"
+  ],
+  "claim_policy": {
+    "result_requires_result_evidence": true,
+    "verified_implementation_requires_non_marketing_evidence": true,
+    "global_prohibited_public_wording": [
+      "fully autonomous",
+      "guaranteed accuracy",
+      "quality verified",
+      "production secure",
+      "privacy safe",
+      "state-of-the-art",
+      "award-winning",
+      "proven superior",
+      "zero hallucination"
+    ]
+  },
+  "claims": [
+    {
+      "claim_id": "CLM-001",
+      "claim_text": "The audited prototype performs rule-based task routing and runs selected role prompts in a multi-agent-style workflow.",
+      "category": "verified_implemented",
+      "source_locations": [
+        "README.md:5",
+        "docs/architecture.md:5",
+        "frontend/src/pages/ProjectOverviewPage.tsx"
+      ],
+      "implementation_evidence": [
+        "services/task_router.py",
+        "corporation.py",
+        "tests/test_task_router.py",
+        "tests/test_corporation.py"
+      ],
+      "result_evidence": [],
+      "allowed_public_wording": "Task-routed multi-agent finance operations prototype.",
+      "prohibited_wording": "Proven optimal or intelligent routing.",
+      "status": "implemented_at_prototype_scope",
+      "next_action": "Evaluate the future calibrated router under the registered protocol."
+    },
+    {
+      "claim_id": "CLM-002",
+      "claim_text": "The prototype evaluator checks output completeness using rules.",
+      "category": "verified_implemented",
+      "source_locations": [
+        "README.md:28",
+        "docs/architecture.md:91",
+        "docs/demo_script.md:24"
+      ],
+      "implementation_evidence": [
+        "agents/evaluator.py",
+        "tests/test_corporation.py"
+      ],
+      "result_evidence": [],
+      "allowed_public_wording": "Rule-based output-completeness checks.",
+      "prohibited_wording": "Quality verified, fact verified, or financially correct.",
+      "status": "implemented_with_limited_scope",
+      "next_action": "Keep completeness evaluation distinct from evidence verification."
+    },
+    {
+      "claim_id": "CLM-003",
+      "claim_text": "Demo mode can execute without a live provider API key.",
+      "category": "verified_implemented",
+      "source_locations": [
+        "README.md:25",
+        "README.md:92",
+        "SECURITY.md:16",
+        "frontend/src/pages/DemoLiveModePage.tsx"
+      ],
+      "implementation_evidence": [
+        "utils/llm_providers.py",
+        "tests/test_llm_providers.py",
+        "tests/test_server.py"
+      ],
+      "result_evidence": [],
+      "allowed_public_wording": "Demo mode runs without a live API key.",
+      "prohibited_wording": "Privacy safe or secure by guarantee.",
+      "status": "implemented_at_prototype_scope",
+      "next_action": "Preserve the distinction between offline demo execution and live provider execution."
+    },
+    {
+      "claim_id": "CLM-004",
+      "claim_text": "Prototype provider adapters exist for Groq, OpenAI, Anthropic, Gemini, OpenRouter, and Ollama, subject to dependencies and configuration.",
+      "category": "prototype_only",
+      "source_locations": [
+        "utils/llm_providers.py",
+        "frontend/src/pages/DemoLiveModePage.tsx"
+      ],
+      "implementation_evidence": [
+        "utils/llm_providers.py",
+        "tests/test_llm_providers.py"
+      ],
+      "result_evidence": [],
+      "allowed_public_wording": "Prototype provider adapters are present; availability depends on installed dependencies, valid configuration, and provider service.",
+      "prohibited_wording": "All providers are production-supported or reliability-certified.",
+      "status": "adapter_code_not_end_to_end_certified",
+      "next_action": "Record provider and model versions in future run manifests and add controlled integration validation later."
+    },
+    {
+      "claim_id": "CLM-005",
+      "claim_text": "The prototype uses filename sanitisation, extension restrictions, ignored upload directories, and server-side environment configuration but lacks production privacy and security controls.",
+      "category": "limitation",
+      "source_locations": [
+        "README.md:238",
+        "SECURITY.md",
+        "docs/architecture.md:112",
+        "legacy/index.html:540",
+        "frontend/src/pages/SystemArchitecturePage.tsx"
+      ],
+      "implementation_evidence": [
+        "server.py",
+        ".gitignore",
+        ".env.example",
+        "tests/test_server.py"
+      ],
+      "result_evidence": [],
+      "allowed_public_wording": "Prototype upload guardrails include filename sanitisation and file-extension restrictions; authentication, encrypted storage, malware scanning, and retention controls are not implemented.",
+      "prohibited_wording": "Secure upload, production secure, privacy safe, or confidential-data safe without qualification.",
+      "status": "material_security_limitations",
+      "next_action": "Qualify public security wording and perform a dedicated security phase before real private data use."
+    },
+    {
+      "claim_id": "CLM-006",
+      "claim_text": "Legacy copy describes a fully autonomous corporation and autonomous finance operations.",
+      "category": "prototype_only",
+      "source_locations": [
+        "master_company_prompt.txt:6",
+        "master_company_prompt.txt:57",
+        "docs/demo_script.md:32"
+      ],
+      "implementation_evidence": [
+        "corporation.py"
+      ],
+      "result_evidence": [],
+      "allowed_public_wording": "Orchestrated role-prompt prototype.",
+      "prohibited_wording": "Fully autonomous, autonomous corporation, or independent agent collaboration.",
+      "status": "wording_exceeds_implemented_behaviour",
+      "next_action": "Retain as historical prototype copy and qualify it in a later product-copy phase."
+    },
+    {
+      "claim_id": "CLM-007",
+      "claim_text": "Legacy prompt and report copy imply cross-validation, accuracy checks, or evidence verification.",
+      "category": "unverified",
+      "source_locations": [
+        "master_company_prompt.txt:52",
+        "agents/synthesis.py:243",
+        "frontend/src/pages/ProjectOverviewPage.tsx"
+      ],
+      "implementation_evidence": [
+        "agents/evaluator.py"
+      ],
+      "result_evidence": [],
+      "allowed_public_wording": "The prototype records traces and applies rule-based completeness checks; source-claim verification is planned.",
+      "prohibited_wording": "Accuracy checked, evidence verified, quality verified, or zero hallucination.",
+      "status": "no_atomic_evidence_verifier_in_runtime",
+      "next_action": "Implement the isolated verifier in a later authorised phase and evaluate it as V5."
+    },
+    {
+      "claim_id": "CLM-008",
+      "claim_text": "The proposed research system will independently verify atomic claims and permit one controlled revision in V5.",
+      "category": "planned",
+      "source_locations": [
+        "research/protocol.json",
+        "docs/research/protocol.md"
+      ],
+      "implementation_evidence": [
+        "finflow_core/contracts.py",
+        "finflow_core/validation.py"
+      ],
+      "result_evidence": [],
+      "allowed_public_wording": "Evidence verification is a planned experimental component with contracts defined in Phase 1A.",
+      "prohibited_wording": "FinFlow currently verifies report quality.",
+      "status": "contracts_only_not_runtime_integrated",
+      "next_action": "Implement V5 only after Phase 1A review."
+    },
+    {
+      "claim_id": "CLM-009",
+      "claim_text": "Calibrated minimal-role routing may improve grounded report quality per unit cost and latency.",
+      "category": "hypothesis",
+      "source_locations": [
+        "research/protocol.json",
+        "docs/research/problem-and-contribution.md"
+      ],
+      "implementation_evidence": [],
+      "result_evidence": [],
+      "allowed_public_wording": "Working research hypothesis under evaluation.",
+      "prohibited_wording": "Routing is proven superior, cheaper, faster, or more accurate.",
+      "status": "not_tested",
+      "next_action": "Test under paired pilot and preregistered main-study comparisons."
+    },
+    {
+      "claim_id": "CLM-010",
+      "claim_text": "Phase 1A defines a versioned research protocol, claim ledger, and strict run/evidence contracts.",
+      "category": "verified_implemented",
+      "source_locations": [
+        "research/README.md",
+        "docs/research/README.md",
+        "README.md"
+      ],
+      "implementation_evidence": [
+        "research/protocol.json",
+        "research/claim_ledger.json",
+        "finflow_core/contracts.py",
+        "finflow_core/validation.py",
+        "tests/test_research_protocol.py",
+        "tests/test_claim_ledger.py",
+        "tests/test_research_contracts.py"
+      ],
+      "result_evidence": [],
+      "allowed_public_wording": "Research-foundation contracts and a draft pre-registration protocol are implemented.",
+      "prohibited_wording": "Research results have been demonstrated or the study is completed.",
+      "status": "implemented_not_experimentally_executed",
+      "next_action": "Review and freeze the Phase 1B engineering scope without claiming results."
+    },
+    {
+      "claim_id": "CLM-011",
+      "claim_text": "FinFlow is not a production finance platform and does not provide production security or financial advice.",
+      "category": "limitation",
+      "source_locations": [
+        "README.md:7",
+        "README.md:245",
+        "SECURITY.md"
+      ],
+      "implementation_evidence": [],
+      "result_evidence": [],
+      "allowed_public_wording": "Prototype under research rebuild; not production financial software or advice.",
+      "prohibited_wording": "Production-ready, production secure, or safe for confidential finance workflows.",
+      "status": "explicit_limitation",
+      "next_action": "Keep the limitation visible throughout the research rebuild."
+    },
+    {
+      "claim_id": "CLM-012",
+      "claim_text": "The Phase 1A run manifest contract supports deterministic capture of evidence, facts, claims, routing, usage, failures, verification, metrics, code version, and artefacts.",
+      "category": "verified_implemented",
+      "source_locations": [
+        "finflow_core/contracts.py",
+        "docs/research/protocol.md"
+      ],
+      "implementation_evidence": [
+        "finflow_core/contracts.py",
+        "finflow_core/validation.py",
+        "tests/test_research_contracts.py",
+        "tests/fixtures/research/minimal_run_manifest.json"
+      ],
+      "result_evidence": [],
+      "allowed_public_wording": "Typed, deterministic run-manifest contracts are implemented and tested.",
+      "prohibited_wording": "All runtime executions are already reproducible.",
+      "status": "contract_capability_not_pipeline_integration",
+      "next_action": "Integrate only in a separately authorised phase and measure reproducibility."
+    },
+    {
+      "claim_id": "CLM-013",
+      "claim_text": "Academic novelty for FinFlow has not been established.",
+      "category": "unverified",
+      "source_locations": [
+        "research/protocol.json",
+        "docs/research/literature-review-protocol.md"
+      ],
+      "implementation_evidence": [],
+      "result_evidence": [],
+      "allowed_public_wording": "Novelty pending literature review.",
+      "prohibited_wording": "Novel, first, state-of-the-art, innovative breakthrough, award-winning, or publication-ready.",
+      "status": "literature_review_not_completed",
+      "next_action": "Execute and document the literature-review protocol before approving any novelty claim."
+    },
+    {
+      "claim_id": "CLM-014",
+      "claim_text": "No benchmark evidence currently establishes FinFlow's financial accuracy.",
+      "category": "unverified",
+      "source_locations": [
+        "README.md",
+        "frontend/src/pages/ProjectOverviewPage.tsx",
+        "master_company_prompt.txt"
+      ],
+      "implementation_evidence": [],
+      "result_evidence": [],
+      "allowed_public_wording": "Financial accuracy is an empirical outcome to be measured.",
+      "prohibited_wording": "Guaranteed accuracy, accurate financial analysis, proven correctness, or zero hallucination.",
+      "status": "no_research_results",
+      "next_action": "Measure extraction, calculation, support, and contradiction outcomes on annotated benchmark documents."
+    }
+  ]
+}

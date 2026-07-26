@@ -1,0 +1,326 @@
+{
+  "protocol_version": "0.1.0",
+  "status": "draft_pre_registration",
+  "working_title": "FinFlow: Evidence-Grounded, Cost-Aware Routing for Financial Document Analysis",
+  "research_question": "Under controlled financial-document workflows, does calibrated routing to a minimal set of specialised analytical roles improve evidence-grounded report quality per unit cost and latency compared with deterministic extraction, a generic single agent, an oracle-selected specialist, and all-role execution?",
+  "hypotheses": [
+    {
+      "id": "H0",
+      "statement": "After controlling for document, model, prompt version, and token budget, routed execution does not improve report quality over the comparison baselines.",
+      "type": "null"
+    },
+    {
+      "id": "H1",
+      "statement": "Routed specialists improve grounded task relevance, financial specificity, and actionability compared with a generic single agent.",
+      "type": "directional"
+    },
+    {
+      "id": "H2",
+      "statement": "Routed specialists are non-inferior to all-role execution in overall report quality while using fewer model calls, tokens, cost, and latency.",
+      "type": "non_inferiority_and_efficiency"
+    },
+    {
+      "id": "H3",
+      "statement": "An evidence verifier followed by one controlled revision reduces unsupported numerical claims and contradictions compared with routed execution without verification.",
+      "type": "directional"
+    },
+    {
+      "id": "H4",
+      "statement": "Unnecessary role activation increases redundancy and operational cost without producing a consistent quality benefit.",
+      "type": "directional"
+    },
+    {
+      "id": "H5",
+      "statement": "Routing errors predict measurable downstream loss in grounded quality and report completeness.",
+      "type": "associational"
+    },
+    {
+      "id": "H6",
+      "statement": "An oracle-selected specialist establishes an upper-bound estimate of the quality achievable through improved routing.",
+      "type": "benchmark"
+    }
+  ],
+  "primary_variants": [
+    {
+      "id": "V0_DETERMINISTIC",
+      "label": "Deterministic extraction and template baseline",
+      "generative_model_required": false,
+      "description": "Extract typed facts and calculations and produce a deterministic structured report without an LLM."
+    },
+    {
+      "id": "V1_GENERIC",
+      "label": "Generic finance agent",
+      "generative_model_required": true,
+      "description": "Use one generic finance-analysis prompt with the same source evidence and model family as other LLM variants."
+    },
+    {
+      "id": "V2_ORACLE_SPECIALIST",
+      "label": "Oracle-selected single specialist",
+      "generative_model_required": true,
+      "description": "Supply the benchmark task label and select one best-matching specialist to estimate a perfect single-role router upper bound."
+    },
+    {
+      "id": "V3_ROUTED",
+      "label": "Calibrated routed specialists",
+      "generative_model_required": true,
+      "description": "Use a versioned router to select the minimal required role set without verification or revision."
+    },
+    {
+      "id": "V4_ALL_SPECIALISTS",
+      "label": "All eligible specialists",
+      "generative_model_required": true,
+      "description": "Execute every eligible role in the scientific role registry; the legacy nine personas are not the scientific all-role set."
+    },
+    {
+      "id": "V5_ROUTED_VERIFIED",
+      "label": "Routed specialists plus verifier and one revision",
+      "generative_model_required": true,
+      "description": "Begin with routed specialists, independently verify atomic claims against evidence, and permit exactly one controlled synthesis revision."
+    }
+  ],
+  "optional_variants": [
+    {
+      "id": "V6_RANDOM_ROUTING",
+      "label": "Random routing negative control",
+      "optional": true,
+      "seed_required": true,
+      "description": "Randomly select a role set under a recorded seed when experimental budget permits."
+    }
+  ],
+  "role_taxonomy": [
+    {
+      "id": "financial_analyst",
+      "kind": "analytical",
+      "eligibility": "all financial task strata"
+    },
+    {
+      "id": "risk_controls_analyst",
+      "kind": "analytical",
+      "eligibility": "tasks requiring risk, controls, exception, or compliance analysis"
+    },
+    {
+      "id": "operations_analyst",
+      "kind": "analytical",
+      "eligibility": "operations, payables, process, and execution tasks"
+    },
+    {
+      "id": "market_analyst",
+      "kind": "analytical",
+      "eligibility": "marketing_finance and market-performance tasks only"
+    },
+    {
+      "id": "evidence_verifier",
+      "kind": "verification",
+      "eligibility": "V5 verification stage"
+    },
+    {
+      "id": "synthesis_agent",
+      "kind": "synthesis",
+      "eligibility": "variants requiring generated synthesis"
+    }
+  ],
+  "router_is_system_component": true,
+  "dataset_strata": [
+    "revenue_performance",
+    "expense_cost_control",
+    "invoice_payables",
+    "cashflow_liquidity",
+    "marketing_finance",
+    "mixed_ambiguous"
+  ],
+  "robustness_suite": [
+    "empty_documents",
+    "malformed_files",
+    "unsupported_encodings",
+    "conflicting_values",
+    "missing_totals",
+    "prompt_injection_attempts",
+    "misleading_embedded_instructions",
+    "intentionally_irrelevant_documents",
+    "unsupported_file_types",
+    "oversized_or_parser_stress_inputs"
+  ],
+  "pilot_plan": {
+    "strata_count": 6,
+    "documents_per_stratum": 10,
+    "paired_documents_total": 60,
+    "purposes": [
+      "estimate variance",
+      "measure route failure",
+      "assess metric reliability",
+      "measure runtime",
+      "estimate practical effect sizes"
+    ],
+    "stochastic_replicates_minimum": 3,
+    "record_seed_and_provider_parameters": true,
+    "duplicate_deterministic_runs": false
+  },
+  "main_study_plan": {
+    "sample_size_selection": "pilot_based_power_analysis",
+    "proposed_minimum_documents": 180,
+    "proposed_maximum_documents": 300,
+    "paired_evaluation_preferred": true,
+    "final_number_requires_justification": true,
+    "analysis_plan_fixed_before_headline_results": true
+  },
+  "dataset_record_requirements": [
+    "document_id",
+    "document_version",
+    "document_sha256",
+    "task_stratum",
+    "source_and_licence",
+    "data_classification",
+    "synthetic_public_licensed_or_private_consented_status",
+    "canonical_structured_facts",
+    "expected_calculations",
+    "evidence_spans",
+    "expected_warnings",
+    "acceptable_answer_variants",
+    "permitted_and_prohibited_uses",
+    "redaction_status",
+    "annotation_version",
+    "annotator_or_generation_provenance"
+  ],
+  "metric_registry": {
+    "objective": [
+      "numeric_extraction_accuracy",
+      "calculation_accuracy",
+      "citation_precision",
+      "citation_recall",
+      "evidence_span_validity",
+      "routing_macro_f1",
+      "routing_exact_match_accuracy",
+      "unnecessary_role_activation_rate",
+      "schema_validity_rate",
+      "completion_rate",
+      "partial_failure_rate",
+      "unsupported_claim_rate",
+      "contradiction_rate"
+    ],
+    "human_rubric": [
+      "task_relevance",
+      "financial_specificity",
+      "completeness",
+      "actionability",
+      "risk_coverage",
+      "clarity",
+      "redundancy",
+      "reviewability"
+    ],
+    "operational": [
+      "input_tokens",
+      "output_tokens",
+      "total_tokens",
+      "provider_request_count",
+      "actual_recorded_api_cost",
+      "billing_currency",
+      "median_latency",
+      "p95_latency",
+      "retry_rate",
+      "timeout_rate",
+      "partial_failure_rate"
+    ],
+    "consistency": [
+      "claim_level_agreement_across_replicates",
+      "numeric_variance",
+      "route_stability",
+      "required_section_presence",
+      "run_to_run_verification_agreement"
+    ],
+    "human_evaluation": [
+      "blinded_quality_scores",
+      "factual_and_financial_correctness_adjudication",
+      "material_risk_identification",
+      "reviewer_confidence",
+      "review_time",
+      "inter_rater_agreement"
+    ]
+  },
+  "model_as_judge_policy": "Secondary only; calibrate against blinded human ratings and never treat one model's self-evaluation as ground truth.",
+  "fair_comparison_policy": {
+    "primary_operational": {
+      "same_provider_model_family": true,
+      "fixed_model_parameters": true,
+      "versioned_prompts": true,
+      "same_source_document": true,
+      "natural_variant_call_count": true,
+      "measure_actual_tokens_cost_and_latency": true
+    },
+    "secondary_budget_matched": {
+      "same_total_output_token_budget_where_possible": true,
+      "purpose": "Test whether quality differences are attributable only to greater token consumption.",
+      "report_separately": true
+    },
+    "mixing_regimes_prohibited": true
+  },
+  "statistical_plan": {
+    "pilot": [
+      "paired descriptive differences",
+      "bootstrap confidence intervals",
+      "effect sizes",
+      "routing confusion matrices",
+      "failure-rate summaries",
+      "metric-distribution inspection",
+      "inter-rater agreement where human ratings exist"
+    ],
+    "main_study": [
+      "preregistered primary outcomes",
+      "paired bootstrap confidence intervals",
+      "appropriate paired permutation or non-parametric tests",
+      "effect sizes",
+      "multiple-comparison correction",
+      "non-inferiority analysis for routed versus all-role quality",
+      "mixed-effects modelling only when justified by repeated-measure structure"
+    ],
+    "anti_complexity_rule": "Do not introduce sophisticated statistical models merely for appearance."
+  },
+  "privacy_and_ethics_policy": {
+    "private_documents": "No private financial document may enter the benchmark without documented consent and handling controls.",
+    "synthetic_data": "Synthetic data must be labelled synthetic.",
+    "public_data": "Public data must retain source and licence records.",
+    "credentials": "Contracts and artefacts must not contain API keys or raw provider credentials.",
+    "human_review": "Research outputs are not financial, legal, tax, or investment advice.",
+    "prompt_injection": "Embedded document instructions are treated as untrusted robustness inputs, not system instructions."
+  },
+  "threats_to_validity": [
+    "synthetic_data_realism",
+    "benchmark_leakage",
+    "provider_drift",
+    "model_version_changes",
+    "prompt_budget_differences",
+    "rater_expertise",
+    "model_as_judge_bias",
+    "same_model_evaluator_circularity",
+    "limited_task_coverage",
+    "routing_label_uncertainty",
+    "annotation_disagreement",
+    "cost_pricing_changes",
+    "selection_bias",
+    "overfitting_to_the_pilot",
+    "generalisation_beyond_supported_financial_document_workflows"
+  ],
+  "novelty": {
+    "status": "unverified",
+    "approved_wording": [
+      "proposed contribution",
+      "engineering contribution under evaluation",
+      "working research hypothesis",
+      "empirical question",
+      "novelty pending literature review"
+    ],
+    "prohibited_until_review": [
+      "novel",
+      "first",
+      "state-of-the-art",
+      "superior",
+      "award-winning",
+      "publication-ready"
+    ]
+  },
+  "change_control_policy": {
+    "before_pilot": "Changes require a protocol-version increment and a recorded rationale.",
+    "after_pilot_before_main": "Power-analysis, reliability, and feasibility updates must be labelled pilot-informed and fixed before main-study headline results are inspected.",
+    "after_main_study_start": "Material outcome, exclusion, variant, or analysis changes require an amendment and cannot be represented as preregistered.",
+    "result_claims": "No result claim is permitted without a referenced immutable result artefact."
+  }
+}
