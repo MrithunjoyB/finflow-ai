@@ -1,4 +1,5 @@
 import json
+import hashlib
 from pathlib import Path
 
 from finflow_core.enums import MetricFamily, RoleKey, RunVariant
@@ -139,3 +140,16 @@ def test_dataset_privacy_and_change_control_requirements_are_present():
     }.issubset(requirements)
     assert "documented consent" in policy["private_documents"]
     assert "referenced immutable result artefact" in change_control["result_claims"]
+
+
+def test_phase1b_freeze_preserves_protocol_identity_without_amendment():
+    freeze = json.loads(
+        (ROOT / "research/phase1b-protocol-freeze.json").read_text(encoding="utf-8")
+    )
+    protocol_bytes = (ROOT / "research/protocol.json").read_bytes()
+
+    assert freeze["protocol_version"] == PROTOCOL["protocol_version"] == "0.1.0"
+    assert freeze["protocol_status"] == "draft_pre_registration"
+    assert freeze["decision"] == "frozen_for_phase1b_engineering_validation"
+    assert freeze["material_amendment_required"] is False
+    assert freeze["protocol_sha256"] == hashlib.sha256(protocol_bytes).hexdigest()
