@@ -14,6 +14,10 @@ result has been demonstrated, and academic novelty is unverified.
 - [Failure taxonomy](failure-taxonomy.md)
 - [Literature-review protocol](literature-review-protocol.md)
 - [Limitations, privacy, and ethics](limitations-and-ethics.md)
+- [Offline research harness](offline-harness.md)
+- [V0 deterministic baseline](v0-deterministic-baseline.md)
+- [Phase 1B engineering fixture policy](fixture-policy.md)
+- [Persistence and reproducibility](reproducibility.md)
 
 ## Machine-readable sources
 
@@ -22,6 +26,13 @@ result has been demonstrated, and academic novelty is unverified.
 - [`research/claim_ledger.json`](../../research/claim_ledger.json) controls
   material project wording and evidence status.
 - [`finflow_core`](../../finflow_core/) defines isolated future contracts.
+- [`finflow_experiments`](../../finflow_experiments/) implements the isolated,
+  offline Phase 1B dataset-validation and V0 workflow.
+- [`research/phase1b-protocol-freeze.json`](../../research/phase1b-protocol-freeze.json)
+  records that protocol `0.1.0` is frozen for Phase 1B engineering validation
+  while remaining `draft_pre_registration`.
 
-Phase 1A does not integrate these contracts into the current server, parsing,
-routing, agent, evaluator, synthesis, provider, API, or frontend code.
+Phase 1B does not integrate the harness into the current server, production
+parsing, routing, agents, evaluator, synthesis, providers, API, or frontend.
+The six synthetic records are engineering fixtures, not the pilot dataset, and
+no comparative result has been run.
