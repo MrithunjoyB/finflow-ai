@@ -1,0 +1,4 @@
+SYNTHETIC FIXTURE — Fictional Juniper Workshop
+Expense: USD 400.10
+Expense: USD 99.90
+Total Expense: USD 500.00

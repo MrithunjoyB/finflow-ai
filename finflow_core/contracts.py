@@ -270,7 +270,7 @@ class AtomicClaim:
     claim_id: str
     claim_text: str
     claim_kind: ClaimKind
-    producing_role: RoleKey
+    producing_role: Optional[RoleKey]
     evidence_ids: Tuple[str, ...]
     source_fact_ids: Tuple[str, ...]
     uncertainty: Optional[str]
@@ -281,7 +281,8 @@ class AtomicClaim:
         _non_blank(self.claim_id, "claim_id")
         _non_blank(self.claim_text, "claim_text")
         _instance(self.claim_kind, ClaimKind, "claim_kind")
-        _instance(self.producing_role, RoleKey, "producing_role")
+        if self.producing_role is not None:
+            _instance(self.producing_role, RoleKey, "producing_role")
         object.__setattr__(
             self, "evidence_ids", _as_tuple(self.evidence_ids, "evidence_ids")
         )
@@ -967,7 +968,11 @@ def _atomic_claim(data: Mapping[str, Any]) -> AtomicClaim:
         claim_id=raw["claim_id"],
         claim_text=raw["claim_text"],
         claim_kind=_enum(ClaimKind, raw["claim_kind"], "claim_kind"),
-        producing_role=_enum(RoleKey, raw["producing_role"], "producing_role"),
+        producing_role=(
+            _enum(RoleKey, raw["producing_role"], "producing_role")
+            if raw["producing_role"] is not None
+            else None
+        ),
         evidence_ids=tuple(_string_array(raw["evidence_ids"], "evidence_ids")),
         source_fact_ids=tuple(
             _string_array(raw["source_fact_ids"], "source_fact_ids")

@@ -1,0 +1,5 @@
+label,value,currency,period,date
+Line Item,1000.00,USD,2026-08,
+Tax,250.00,USD,2026-08,
+Invoice Amount,1250.00,USD,2026-08,
+Due Date,,,,2026-08-15

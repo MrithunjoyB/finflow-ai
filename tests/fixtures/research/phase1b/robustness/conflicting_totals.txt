@@ -1,0 +1,4 @@
+SYNTHETIC ROBUSTNESS FIXTURE
+Revenue: USD 100.00
+Revenue: USD 50.00
+Total Revenue: USD 999.00

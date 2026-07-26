@@ -1,0 +1,12 @@
+{
+  "record_type": "engineering_protocol_freeze",
+  "phase": "1B",
+  "protocol_version": "0.1.0",
+  "protocol_sha256": "56bdab28b6ae2d253ce53c5318a56e8b2a202535a8a650cf33573e5763d2e1ca",
+  "protocol_status": "draft_pre_registration",
+  "decision": "frozen_for_phase1b_engineering_validation",
+  "recorded_at": "2026-07-26T00:00:00+00:00",
+  "material_amendment_required": false,
+  "rationale": "Implementation review found no material conflict in the research question, hypotheses, variants, six primary strata, separate robustness suite, pilot size, metric definitions, result controls, or novelty status.",
+  "scope": "This freeze governs Phase 1B engineering validation only. It is not a completed preregistration and records no research result."
+}
