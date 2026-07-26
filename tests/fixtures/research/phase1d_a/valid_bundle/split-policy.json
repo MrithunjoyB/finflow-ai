@@ -1,0 +1,50 @@
+{
+  "allowed_lifecycle_classes": [
+    "main_benchmark"
+  ],
+  "amendment_id": null,
+  "amendment_process": "Version and document any protected reassignment.",
+  "amendment_reason": null,
+  "amendment_reviewer_id": null,
+  "amendment_timestamp": null,
+  "balance_tolerance": "0",
+  "balancing_fields": [
+    "stratum",
+    "media_type",
+    "source_type",
+    "data_classification",
+    "entity_group",
+    "template_family"
+  ],
+  "deterministic_algorithm_version": "2.0.0",
+  "field_registry_version": "2.0.0",
+  "grouping_fields": [
+    "document_fingerprint",
+    "normalised_text_fingerprint",
+    "near_duplicate_text",
+    "entity_group_id",
+    "template_family_id",
+    "source_family_id",
+    "underlying_record_id",
+    "reporting_period_with_entity",
+    "generator_family_id",
+    "translation_group_id"
+  ],
+  "leakage_threshold": "0.80",
+  "policy_version": "2.0.0",
+  "previous_assignment_sha256": null,
+  "protected_holdout_rules": [
+    "Engineering-only fixture verifies protected assignment controls."
+  ],
+  "random_seed": 104729,
+  "required_pilot_strata": [],
+  "split_allocations": [
+    {
+      "final_evaluation": false,
+      "fixed_count": 1,
+      "proportion": null,
+      "protected_holdout": true,
+      "split_label": "fixture_protected"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "fixture_classification": "engineering_tests_only",
+  "real_data": false,
+  "research_result": false,
+  "cases": [
+    "calibration relabelled as main benchmark",
+    "candidate marked eligible and split-ready",
+    "expired consent",
+    "withdrawn consent",
+    "confirmed PII without redaction",
+    "privacy exception missing authority or rationale",
+    "material annotation disagreement without adjudication",
+    "gold annotation with dangling source, warning, risk, or boundary references",
+    "unsupported grouping field",
+    "unsupported balancing field",
+    "wrong six-stratum identities with a count of six",
+    "protected reassignment without amendment evidence",
+    "two distinct split assignment maps",
+    "incomplete near-duplicate coverage",
+    "unresolved entity or template identity",
+    "frozen-card request without readiness evidence",
+    "complete synthetic freeze-ready artifact graph"
+  ]
+}

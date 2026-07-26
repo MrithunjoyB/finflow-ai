@@ -1,0 +1,197 @@
+{
+  "access_restrictions": [
+    "engineering tests only"
+  ],
+  "adjudication_process": "No material disagreement in this fixture.",
+  "annotation_process": "Two fictional blind independent annotations.",
+  "created_at": "2026-07-26T00:00:00+00:00",
+  "dataset_name": "phase1d-a-synthetic-freeze-simulation",
+  "dataset_version": "1.0.0",
+  "intended_uses": [
+    "exercise Phase 1D-A cross-artifact controls with fictional metadata"
+  ],
+  "known_biases": [
+    "authored to cover the successful validation path"
+  ],
+  "lifecycle_classes": [
+    "main_benchmark"
+  ],
+  "limitations": [
+    "structural readiness does not admit this fixture as benchmark evidence"
+  ],
+  "maintainer_role": "FinFlow test fixture steward",
+  "prohibited_uses": [
+    "pilot or main-study evidence",
+    "research result claims",
+    "production financial decisions"
+  ],
+  "records": [
+    {
+      "acquisition_status": "acquired",
+      "adjudication_status": "not_required",
+      "annotation_status": "frozen",
+      "candidate_id": "phase1d-a-ready-001",
+      "consent_record": {
+        "consent_authority": "FinFlow engineering test policy",
+        "consent_required": false,
+        "consent_scope": "project-generated fictional metadata",
+        "consent_status": "not_required",
+        "evidence_reference": null,
+        "expiration_date": null,
+        "permitted_research_uses": [],
+        "prohibited_uses": [
+          "represent as real financial evidence"
+        ],
+        "reviewed_at": "2026-07-26T00:30:00+00:00",
+        "reviewer_id": "fixture-consent-reviewer"
+      },
+      "document_fingerprint": "2222222222222222222222222222222222222222222222222222222222222222",
+      "eligibility_status": "eligible",
+      "entity_group_id": "fixture-entity-ready",
+      "exclusion_reasons": [],
+      "generator_family_id": "phase1d-a-generator",
+      "language": "en",
+      "lifecycle_class": "main_benchmark",
+      "lifecycle_transitions": [],
+      "media_type": "text/plain",
+      "normalised_text_fingerprint": "9b2fc3dbf78ef9e651cafe7cdf50909e30c6e3b4f9f5b10fcec979d9e7063ecf",
+      "origin_lifecycle_class": "main_benchmark",
+      "privacy_review": {
+        "approved_exception": null,
+        "data_classification": "synthetic",
+        "decision": "approved",
+        "deletion_deadline": null,
+        "human_review_completed": false,
+        "pii_presence": "none",
+        "provider_processing_permission": false,
+        "rationale": "No real person, entity, or financial record exists.",
+        "redaction_required": false,
+        "redaction_status": "not_required",
+        "retention_policy": "retain with engineering tests",
+        "reviewed_at": "2026-07-26T00:45:00+00:00",
+        "reviewer_id": "fixture-privacy-reviewer",
+        "screening_flags": [],
+        "sensitive_financial_information_presence": "none"
+      },
+      "proposed_stratum": "revenue_performance",
+      "reporting_period": "fictional-2026-Q1",
+      "screening_text": "Fictional engineering-only company reports USD 100 revenue and explicitly makes no real-world financial claim.",
+      "source_provenance": {
+        "acquisition_date": "2026-07-26",
+        "citation_requirement": "label as a fictional FinFlow fixture",
+        "derivative_work_status": "engineering fixture only",
+        "licence_identifier": null,
+        "licence_reference": null,
+        "ownership_status": "project_generated",
+        "permission_to_analyse": true,
+        "permission_to_publish_annotations": true,
+        "permission_to_redistribute": true,
+        "project_generated_synthetic": true,
+        "provenance_notes": "Fictional metadata generated solely for validation.",
+        "reviewed_at": "2026-07-26T00:30:00+00:00",
+        "reviewer_id": "fixture-source-reviewer",
+        "source_family_id": "fixture-source-family-ready",
+        "source_fingerprint": "1111111111111111111111111111111111111111111111111111111111111111",
+        "source_id": "source-phase1d-a-ready-001",
+        "source_organisation": "FinFlow engineering tests",
+        "source_reference": "fixture:phase1d-a-ready-001",
+        "source_title": "Phase 1D-A fictional readiness record",
+        "source_type": "project_generated_synthetic",
+        "source_version": "1"
+      },
+      "split_eligibility": true,
+      "template_family_id": "fixture-template-ready",
+      "translation_group_id": "fixture-original-language",
+      "underlying_record_id": "fixture-underlying-ready",
+      "unresolved_grouping_fields": [],
+      "workflow_history": [
+        "candidate",
+        "privacy_reviewed",
+        "eligible",
+        "assigned",
+        "independently_annotated",
+        "quality_checked",
+        "frozen"
+      ],
+      "workflow_state": "frozen",
+      "workflow_transition_records": [
+        {
+          "actor_id": "fixture-data-steward",
+          "amendment_id": null,
+          "from_state": "candidate",
+          "policy_version": "2.0.0",
+          "reason": "engineering fixture records the candidate to privacy_reviewed gate",
+          "reviewer_id": "fixture-governance-reviewer",
+          "supporting_artifact_reference": "fixture:phase1d-a-valid-bundle",
+          "timestamp": "2026-07-26T01:00:00+00:00",
+          "to_state": "privacy_reviewed"
+        },
+        {
+          "actor_id": "fixture-data-steward",
+          "amendment_id": null,
+          "from_state": "privacy_reviewed",
+          "policy_version": "2.0.0",
+          "reason": "engineering fixture records the privacy_reviewed to eligible gate",
+          "reviewer_id": "fixture-governance-reviewer",
+          "supporting_artifact_reference": "fixture:phase1d-a-valid-bundle",
+          "timestamp": "2026-07-26T02:00:00+00:00",
+          "to_state": "eligible"
+        },
+        {
+          "actor_id": "fixture-data-steward",
+          "amendment_id": null,
+          "from_state": "eligible",
+          "policy_version": "2.0.0",
+          "reason": "engineering fixture records the eligible to assigned gate",
+          "reviewer_id": "fixture-governance-reviewer",
+          "supporting_artifact_reference": "fixture:phase1d-a-valid-bundle",
+          "timestamp": "2026-07-26T03:00:00+00:00",
+          "to_state": "assigned"
+        },
+        {
+          "actor_id": "fixture-data-steward",
+          "amendment_id": null,
+          "from_state": "assigned",
+          "policy_version": "2.0.0",
+          "reason": "engineering fixture records the assigned to independently_annotated gate",
+          "reviewer_id": "fixture-governance-reviewer",
+          "supporting_artifact_reference": "fixture:phase1d-a-valid-bundle",
+          "timestamp": "2026-07-26T04:00:00+00:00",
+          "to_state": "independently_annotated"
+        },
+        {
+          "actor_id": "fixture-data-steward",
+          "amendment_id": null,
+          "from_state": "independently_annotated",
+          "policy_version": "2.0.0",
+          "reason": "engineering fixture records the independently_annotated to quality_checked gate",
+          "reviewer_id": "fixture-governance-reviewer",
+          "supporting_artifact_reference": "fixture:phase1d-a-valid-bundle",
+          "timestamp": "2026-07-26T05:00:00+00:00",
+          "to_state": "quality_checked"
+        },
+        {
+          "actor_id": "fixture-data-steward",
+          "amendment_id": null,
+          "from_state": "quality_checked",
+          "policy_version": "2.0.0",
+          "reason": "engineering fixture records the quality_checked to frozen gate",
+          "reviewer_id": "fixture-governance-reviewer",
+          "supporting_artifact_reference": "fixture:phase1d-a-valid-bundle",
+          "timestamp": "2026-07-26T06:00:00+00:00",
+          "to_state": "frozen"
+        }
+      ]
+    }
+  ],
+  "redistribution_restrictions": [
+    "must remain labelled as fictional engineering metadata"
+  ],
+  "retention_policy": "Retain with engineering tests; no real data exists.",
+  "schema_version": "2.0.0",
+  "status": "frozen",
+  "unresolved_fields": [],
+  "version_history": [
+    "1.0.0: Phase 1D-A engineering-only freeze simulation"
+  ]
+}

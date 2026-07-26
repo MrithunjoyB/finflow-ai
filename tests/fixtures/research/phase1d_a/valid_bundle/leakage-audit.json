@@ -1,0 +1,163 @@
+{
+  "algorithm_parameters": [
+    "Unicode NFKC and casefold",
+    "punctuation replaced by spaces",
+    "whitespace collapsed",
+    "normalization_version=2.0.0",
+    "token_shingle_size=3",
+    "near_duplicate_threshold=0.80"
+  ],
+  "algorithm_version": "2.0.0",
+  "assignments_sha256": "9e559b4377f2070ffae79699f69090b10e9769ebd51c8a1fe91ba94e88aa3c22",
+  "audit_digest": "0810ca9121b21ce5b10ebeeb7b2a4aa411fe1b956cbf26339429af313aea6539",
+  "audit_id": "leakage-0810ca9121b21ce5",
+  "content_fingerprints_sha256": "bf96757a43a17d035dafe5ad8c61fd38658d736d66f8efa7fbfb028a7606373d",
+  "coverage_ratio": "1",
+  "dataset_version": "1.0.0",
+  "dimensions": [
+    {
+      "coverage": "1",
+      "dimension": "exact_hash",
+      "executed": true,
+      "finding_count": 0,
+      "input_count": 1,
+      "inspected_count": 1,
+      "parameters": [
+        "SHA-256 document fingerprint"
+      ],
+      "status": "pass",
+      "warnings": []
+    },
+    {
+      "coverage": "1",
+      "dimension": "normalised_text",
+      "executed": true,
+      "finding_count": 0,
+      "input_count": 1,
+      "inspected_count": 1,
+      "parameters": [
+        "normalization_version=2.0.0"
+      ],
+      "status": "pass",
+      "warnings": []
+    },
+    {
+      "coverage": "1",
+      "dimension": "near_duplicate",
+      "executed": true,
+      "finding_count": 0,
+      "input_count": 1,
+      "inspected_count": 1,
+      "parameters": [
+        "normalization_version=2.0.0",
+        "shingle_size=3",
+        "threshold=0.80"
+      ],
+      "status": "pass",
+      "warnings": [
+        "Heuristic screening is not complete."
+      ]
+    },
+    {
+      "coverage": "1",
+      "dimension": "entity",
+      "executed": true,
+      "finding_count": 0,
+      "input_count": 1,
+      "inspected_count": 1,
+      "parameters": [],
+      "status": "pass",
+      "warnings": []
+    },
+    {
+      "coverage": "1",
+      "dimension": "template",
+      "executed": true,
+      "finding_count": 0,
+      "input_count": 1,
+      "inspected_count": 1,
+      "parameters": [],
+      "status": "pass",
+      "warnings": []
+    },
+    {
+      "coverage": "1",
+      "dimension": "source_family",
+      "executed": true,
+      "finding_count": 0,
+      "input_count": 1,
+      "inspected_count": 1,
+      "parameters": [],
+      "status": "pass",
+      "warnings": []
+    },
+    {
+      "coverage": "1",
+      "dimension": "reporting_period",
+      "executed": true,
+      "finding_count": 0,
+      "input_count": 1,
+      "inspected_count": 1,
+      "parameters": [],
+      "status": "pass",
+      "warnings": []
+    },
+    {
+      "coverage": "1",
+      "dimension": "synthetic_generator_family",
+      "executed": true,
+      "finding_count": 0,
+      "input_count": 1,
+      "inspected_count": 1,
+      "parameters": [],
+      "status": "pass",
+      "warnings": []
+    },
+    {
+      "coverage": "1",
+      "dimension": "translation_reformat_family",
+      "executed": true,
+      "finding_count": 0,
+      "input_count": 1,
+      "inspected_count": 1,
+      "parameters": [],
+      "status": "pass",
+      "warnings": []
+    }
+  ],
+  "eligible_record_count": 1,
+  "eligible_record_set_sha256": "a5f987d38b3a7cf29c9d5d050669334d0196395e8e4cf96cdc120c01e78f8e8f",
+  "entity_leakage": [],
+  "exact_duplicates": [],
+  "exclusion_rules": [],
+  "generator_family_leakage": [],
+  "group_identifiers_sha256": "660239f7f6035480d845c100e6e858906e17307a09bfcbed0b44f2624c7247aa",
+  "group_leakage": [],
+  "inspected_record_count": 1,
+  "missing_coverage_reasons": [],
+  "near_duplicate_pairs": [],
+  "near_duplicate_threshold": "0.80",
+  "normalised_duplicates": [],
+  "normalization_version": "2.0.0",
+  "passed": true,
+  "qualification_status": "unqualified_pass",
+  "registry_created_at": "2026-07-26T00:00:00+00:00",
+  "registry_sha256": "6ce978a8486f4bf37dd4feeac2d943102bfad06ee451172c8b2a43925e8bfdec",
+  "reporting_period_leakage": [],
+  "severity": "none",
+  "shingle_size": 3,
+  "source_family_leakage": [],
+  "split_level_counts": [
+    {
+      "count": 1,
+      "split_label": "fixture_protected"
+    }
+  ],
+  "template_leakage": [],
+  "timestamp": "2026-07-26T12:00:00+00:00",
+  "translation_or_reformat_leakage": [],
+  "uninspectable_record_count": 0,
+  "warnings": [
+    "Near-duplicate detection is a transparent screening aid based on normalisation and token shingles; it is not complete or perfect."
+  ]
+}

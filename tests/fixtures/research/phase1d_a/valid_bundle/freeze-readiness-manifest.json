@@ -1,0 +1,75 @@
+{
+  "artifacts": {
+    "adjudications": {
+      "path": "adjudications.json",
+      "sha256": "8fcbe2c713571574de2373ff0a60d558c4da777e097786af01a6402cd72a5c61"
+    },
+    "agreement_report": {
+      "path": "agreement-report.json",
+      "sha256": "44caafa1105abae3d30e1e5e08f577ef4cdcfe863af922b8843dd83381618f4a"
+    },
+    "annotation_assignments": {
+      "path": "annotation-assignments.json",
+      "sha256": "0cc2a7af53abf055579fbff3914034e87306cad4c90d1eec5dd9ddd6f95ef2a8"
+    },
+    "annotation_bundle": {
+      "path": "annotation-bundle.json",
+      "sha256": "27925906a76ed2b521307b0b2fd950b3ec27935deaf1d49e9fb08d31ed20c612"
+    },
+    "annotation_schema": {
+      "path": "../../../../../research/dataset-governance/annotation-schema.json",
+      "sha256": "4c073c4afb87504df6900ebb7a639b0ab50b0d01fd7ea403c8985dc2177ebd9c"
+    },
+    "gold_records": {
+      "path": "gold-records.json",
+      "sha256": "fc3c789f645973be6ced37b70d0435e60c2a5deadff62c5684c5246d002476e4"
+    },
+    "governance_amendment": {
+      "path": "../../../../../research/dataset-governance/amendments/phase1d-a-governance-hardening.json",
+      "sha256": "9f08412cdef120c84e64c40c8b52cc0c6ab36863163a25b747ae46ec8f59ca40"
+    },
+    "governance_registry": {
+      "path": "registry.json",
+      "sha256": "d98df23cd6443e3435e03f44414115dc4dfcd90a93df7bc20d5db95d17c47b57"
+    },
+    "leakage_audit": {
+      "path": "leakage-audit.json",
+      "sha256": "84da3a99c7fab52979902a2eb81e1c441d9342854cd0a025f2e0f169e669e265"
+    },
+    "licence_policy": {
+      "path": "../../../../../research/dataset-governance/licence-policy.json",
+      "sha256": "be2cf56681378e9b73e239e5f741e4750cc91d7d2c58ef39c43353bb41faf396"
+    },
+    "lifecycle_policy": {
+      "path": "../../../../../research/dataset-governance/lifecycle-policy.json",
+      "sha256": "5112d8a0e4dacccf85e7bc1aae26ce9bc77f80d004a73744e0bcc19ffeccca7d"
+    },
+    "preregistration": {
+      "path": "preregistration-candidate.json",
+      "sha256": "fbe0f41686ac9008dfc037e721768d0e42e966d10a956107460b14d5fff57ebe"
+    },
+    "privacy_policy": {
+      "path": "../../../../../research/dataset-governance/privacy-policy.json",
+      "sha256": "be2ee19376f6e448d426207b177f05c3af1a613f13e56f7719fcf8525322583d"
+    },
+    "protocol": {
+      "path": "../../../../../research/protocol.json",
+      "sha256": "56bdab28b6ae2d253ce53c5318a56e8b2a202535a8a650cf33573e5763d2e1ca"
+    },
+    "split_assignments": {
+      "path": "split-assignments.json",
+      "sha256": "d0f5133694d550ede5c7f6587697935d6310f3d853391c1e3bd1514cbbbb3adc"
+    },
+    "split_policy": {
+      "path": "split-policy.json",
+      "sha256": "2a67ddb525ff60990885aff5ef255e3b26498294a357ef948ff5a443a4d024a8"
+    }
+  },
+  "engineering_test_only": true,
+  "evaluation_timestamp": "2026-07-26T12:00:00+00:00",
+  "schema_version": "1.0.0",
+  "target_dataset_id": "phase1d-a-synthetic-freeze-simulation",
+  "target_dataset_version": "1.0.0",
+  "target_lifecycle": "main_benchmark",
+  "target_use": "main_benchmark_evaluation"
+}

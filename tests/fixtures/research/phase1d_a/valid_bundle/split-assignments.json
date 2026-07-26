@@ -1,0 +1,125 @@
+{
+  "assignments": [
+    {
+      "amendment_id": null,
+      "amendment_reason": null,
+      "amendment_reviewer_id": null,
+      "amendment_timestamp": null,
+      "assigned_split": "fixture_protected",
+      "assignment_digest": "15562c77f57b3dc2fb1742c261bfd5839df5144b0709b1595c0c2b7b103c5580",
+      "assignment_reason": "deterministic group-first assignment; all related identifiers remain together",
+      "group_ids": [
+        "document_fingerprint:2222222222222222222222222222222222222222222222222222222222222222",
+        "normalised_text_fingerprint:9b2fc3dbf78ef9e651cafe7cdf50909e30c6e3b4f9f5b10fcec979d9e7063ecf",
+        "near_duplicate_text:9b2fc3dbf78ef9e651cafe7cdf50909e30c6e3b4f9f5b10fcec979d9e7063ecf",
+        "entity_group_id:fixture-entity-ready",
+        "template_family_id:fixture-template-ready",
+        "source_family_id:fixture-source-family-ready",
+        "underlying_record_id:fixture-underlying-ready",
+        "reporting_period_with_entity:fixture-entity-ready:fictional-2026-Q1",
+        "generator_family_id:phase1d-a-generator",
+        "translation_group_id:fixture-original-language"
+      ],
+      "policy_version": "2.0.0",
+      "previous_assignment_digest": null,
+      "protected_holdout": true,
+      "record_id": "phase1d-a-ready-001",
+      "seed": 104729
+    }
+  ],
+  "balance_report": {
+    "actual_counts": {
+      "fixture_protected": 1
+    },
+    "algorithm_version": "2.0.0",
+    "balance": {
+      "data_classification": {
+        "absolute_deviations": {
+          "fixture_protected": {
+            "synthetic": "0"
+          }
+        },
+        "counts": {
+          "fixture_protected": {
+            "synthetic": 1
+          }
+        },
+        "tolerance": "0"
+      },
+      "entity_group": {
+        "absolute_deviations": {
+          "fixture_protected": {
+            "fixture-entity-ready": "0"
+          }
+        },
+        "counts": {
+          "fixture_protected": {
+            "fixture-entity-ready": 1
+          }
+        },
+        "tolerance": "0"
+      },
+      "media_type": {
+        "absolute_deviations": {
+          "fixture_protected": {
+            "text/plain": "0"
+          }
+        },
+        "counts": {
+          "fixture_protected": {
+            "text/plain": 1
+          }
+        },
+        "tolerance": "0"
+      },
+      "source_type": {
+        "absolute_deviations": {
+          "fixture_protected": {
+            "project_generated_synthetic": "0"
+          }
+        },
+        "counts": {
+          "fixture_protected": {
+            "project_generated_synthetic": 1
+          }
+        },
+        "tolerance": "0"
+      },
+      "stratum": {
+        "absolute_deviations": {
+          "fixture_protected": {
+            "revenue_performance": "0"
+          }
+        },
+        "counts": {
+          "fixture_protected": {
+            "revenue_performance": 1
+          }
+        },
+        "tolerance": "0"
+      },
+      "template_family": {
+        "absolute_deviations": {
+          "fixture_protected": {
+            "fixture-template-ready": "0"
+          }
+        },
+        "counts": {
+          "fixture_protected": {
+            "fixture-template-ready": 1
+          }
+        },
+        "tolerance": "0"
+      }
+    },
+    "balance_tolerance_enforced": true,
+    "field_registry_version": "2.0.0",
+    "policy_version": "2.0.0",
+    "related_component_count": 1,
+    "seed": 104729,
+    "target_counts": {
+      "fixture_protected": 1
+    }
+  },
+  "schema_version": "1.0.0"
+}

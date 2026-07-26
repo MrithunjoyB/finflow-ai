@@ -1,0 +1,10 @@
+{
+  "annotation_bundle_sha256": "27925906a76ed2b521307b0b2fd950b3ec27935deaf1d49e9fb08d31ed20c612",
+  "bundle_id": "phase1d-a-ready-bundle",
+  "calibration_only": false,
+  "covered_record_ids": [
+    "phase1d-a-ready-001"
+  ],
+  "metric_count": 1,
+  "schema_version": "2.0.0"
+}
