@@ -25,8 +25,8 @@ from .governance import governance_summary, validate_governance
 from .ingestion import HarnessError, validate_dataset_files
 from .leakage import audit_leakage
 from .freeze_readiness import (
+    build_verified_freeze_context,
     evaluate_freeze_readiness,
-    load_freeze_readiness_report,
 )
 from .persistence import PersistenceError, inspect_run, persist_run, verify_run
 from .preregistration import check_preregistration
@@ -88,10 +88,28 @@ def _emit(data: Dict[str, Any], machine_readable: bool) -> None:
             f"to {data['output']}"
         )
     elif data.get("command") == "audit-leakage":
-        print(
-            f"leakage audit {'passed' if data['passed'] else 'failed'}: "
-            f"{data['finding_count']} findings"
-        )
+        if data.get("qualification_status") == "unqualified_pass" and data.get(
+            "passed"
+        ):
+            print(
+                f"unqualified leakage audit passed: "
+                f"{data['finding_count']} findings; "
+                f"coverage={data.get('coverage_ratio', 'unknown')}"
+            )
+        else:
+            print(
+                "leakage audit not eligible for unqualified pass: "
+                f"qualification={data.get('qualification_status', 'unknown')}; "
+                f"coverage={data.get('coverage_ratio', 'unknown')}; "
+                f"{data['finding_count']} findings"
+            )
+            skipped = [
+                item["dimension"]
+                for item in data.get("dimensions", ())
+                if not item.get("executed", False)
+            ]
+            if skipped:
+                print("skipped dimensions: " + ", ".join(skipped))
     elif data.get("command") == "agreement-report":
         print(
             f"agreement report for {data['bundle_id']}: "
@@ -244,7 +262,7 @@ def build_parser() -> argparse.ArgumentParser:
         "render-dataset-card",
         help="render a deterministic claim-conservative dataset card",
     )
-    card.add_argument("--registry", required=True, type=Path)
+    card.add_argument("--registry", type=Path)
     card.add_argument("--output", required=True, type=Path)
     card.add_argument(
         "--mode",
@@ -254,7 +272,12 @@ def build_parser() -> argparse.ArgumentParser:
     card.add_argument(
         "--readiness-report",
         type=Path,
-        help="required for frozen/release card modes",
+        help="legacy detached reports are rejected for frozen cards",
+    )
+    card.add_argument(
+        "--manifest",
+        type=Path,
+        help="required to construct a fresh verified context for frozen cards",
     )
     _add_json_flag(card)
 
@@ -483,16 +506,32 @@ def _agreement_report_command(args: argparse.Namespace) -> int:
 
 
 def _render_dataset_card_command(args: argparse.Namespace) -> int:
-    registry = load_governance_registry(args.registry)
-    readiness_report = (
-        None
-        if args.readiness_report is None
-        else load_freeze_readiness_report(args.readiness_report)
-    )
+    if args.mode == "release":
+        raise ContractValidationError(
+            "release mode is disabled until release-specific governance is implemented"
+        )
+    if args.readiness_report is not None:
+        raise ContractValidationError(
+            "detached readiness reports cannot render frozen dataset cards"
+        )
+    if args.mode == "development":
+        if args.registry is None:
+            raise ContractValidationError(
+                "development dataset cards require --registry"
+            )
+        registry = load_governance_registry(args.registry)
+        context = None
+    else:
+        if args.manifest is None:
+            raise ContractValidationError(
+                "frozen dataset cards require --manifest"
+            )
+        context = build_verified_freeze_context(args.manifest)
+        registry = context.registry
     rendered = render_dataset_card(
         registry,
         mode=args.mode,
-        readiness_report=readiness_report,
+        verified_context=context,
     )
     _write_text(args.output, rendered)
     _emit(

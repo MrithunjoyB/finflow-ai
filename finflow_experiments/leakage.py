@@ -578,4 +578,5 @@ def audit_leakage(
         dimensions=dimensions,
         qualification_status=qualification_status,
         registry_created_at=registry.created_at,
+        dataset_id=registry.dataset_name,
     )

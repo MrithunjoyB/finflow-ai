@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Iterable, Optional, Tuple
 
@@ -77,7 +77,12 @@ def validate_consent_at(
         raise ContractValidationError(
             f"record {record.candidate_id} required consent has unknown expiry"
         )
-    if evaluated_at.date() > consent.expiration_date:
+    expiry_exclusive = datetime.combine(
+        consent.expiration_date + timedelta(days=1),
+        time.min,
+        tzinfo=timezone.utc,
+    )
+    if evaluated_at.astimezone(timezone.utc) >= expiry_exclusive:
         raise ContractValidationError(
             f"record {record.candidate_id} consent expired before evaluation"
         )
@@ -139,6 +144,60 @@ def validate_governance_registry_at(
             validate_consent_at(record, evaluated_at, intended_use)
             validate_privacy_eligibility(record)
     return registry
+
+
+def validate_governance_temporal_authority(
+    registry: GovernanceRegistry,
+    *,
+    evaluated_at: datetime,
+    exception_authority_roles: Tuple[str, ...],
+) -> None:
+    """Require every registry-side supporting event to predate evaluation."""
+    if evaluated_at.tzinfo is None or evaluated_at.utcoffset() is None:
+        raise ContractValidationError(
+            "governance evaluation timestamp must be timezone-aware"
+        )
+    if registry.created_at > evaluated_at:
+        raise ContractValidationError("registry creation is future-dated")
+    for record in registry.records:
+        timestamped = (
+            ("source review", record.source_provenance.reviewed_at),
+            ("consent review", record.consent_record.reviewed_at),
+            ("privacy review", record.privacy_review.reviewed_at),
+        )
+        for label, timestamp in timestamped:
+            if timestamp > evaluated_at:
+                raise ContractValidationError(
+                    f"record {record.candidate_id} {label} evidence is future-dated"
+                )
+        acquisition_instant = datetime.combine(
+            record.source_provenance.acquisition_date,
+            time.min,
+            tzinfo=timezone.utc,
+        )
+        if acquisition_instant > evaluated_at.astimezone(timezone.utc):
+            raise ContractValidationError(
+                f"record {record.candidate_id} acquisition evidence is future-dated"
+            )
+        exception = record.privacy_review.approved_exception
+        if exception is not None:
+            if exception.approved_at > evaluated_at:
+                raise ContractValidationError(
+                    f"record {record.candidate_id} privacy exception is future-dated"
+                )
+            if exception.authority not in exception_authority_roles:
+                raise ContractValidationError(
+                    f"record {record.candidate_id} privacy exception authority "
+                    "is not policy-authorised"
+                )
+        for transition in (
+            tuple(record.lifecycle_transitions)
+            + tuple(record.workflow_transition_records)
+        ):
+            if transition.timestamp > evaluated_at:
+                raise ContractValidationError(
+                    f"record {record.candidate_id} lifecycle evidence is future-dated"
+                )
 
 
 def validate_governance(

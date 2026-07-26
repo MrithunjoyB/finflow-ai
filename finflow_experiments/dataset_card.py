@@ -11,6 +11,7 @@ from finflow_experiments.freeze_readiness import (
     REQUIRED_ARTIFACTS,
     FreezeReadinessReport,
 )
+from finflow_experiments.freeze_context import VerifiedFreezeContext
 
 
 def _items(values: Iterable[str]) -> str:
@@ -166,9 +167,10 @@ translation/reformat audit is required before a split is frozen.
 
 
 def _render_frozen_card(
-    registry: GovernanceRegistry,
-    readiness_report: FreezeReadinessReport,
+    context: VerifiedFreezeContext,
 ) -> str:
+    registry = context.registry
+    readiness_report = context.readiness_report
     if readiness_report.readiness_decision != "ready":
         raise ContractValidationError(
             "frozen dataset cards require a ready freeze-readiness report"
@@ -176,9 +178,12 @@ def _render_frozen_card(
     if (
         readiness_report.target_dataset_id != registry.dataset_name
         or readiness_report.target_dataset_version != registry.dataset_version
+        or readiness_report.target_use != context.target_use
+        or readiness_report.target_record_ids != context.target_record_ids
+        or readiness_report.manifest_sha256 != context.manifest_sha256
     ):
         raise ContractValidationError(
-            "freeze-readiness report targets a different dataset"
+            "VerifiedFreezeContext target evidence is inconsistent"
         )
     missing = set(REQUIRED_ARTIFACTS) - set(
         readiness_report.evaluated_artifact_hashes
@@ -231,12 +236,18 @@ def _render_frozen_card(
 
 - Version: `{registry.dataset_version}`
 - Registry status: `{registry.status}`
-- Card mode: `frozen_release`
+- Card mode: `frozen`
 - Target lifecycle: `{readiness_report.target_lifecycle}`
-- Governed records: {len(records)}
+- Target mode: `{readiness_report.target_mode}`
+- Target use: `{readiness_report.target_use}`
+- Target record IDs: {", ".join(f"`{item}`" for item in readiness_report.target_record_ids)}
+- Governed records: {len(readiness_report.target_record_ids)}
 - Freeze-readiness report: `{readiness_report.report_id}`
 - Freeze-readiness digest: `{readiness_report.readiness_digest}`
+- Freeze manifest digest: `{readiness_report.manifest_sha256}`
 - Evaluation timestamp: `{readiness_report.evaluation_timestamp}`
+- Code commit: `{readiness_report.code_commit_sha}`
+- Load-bearing source digest: `{readiness_report.source_tree_sha256}`
 
 This card is backed by a cross-artifact readiness decision. It is not a
 research result, a legal-compliance claim, or permission to redistribute
@@ -314,24 +325,41 @@ Redistribution:
 
 
 def render_dataset_card(
-    registry: GovernanceRegistry,
+    registry: Optional[GovernanceRegistry] = None,
     *,
     mode: str = "development",
     readiness_report: Optional[FreezeReadinessReport] = None,
+    verified_context: Optional[VerifiedFreezeContext] = None,
 ) -> str:
-    """Render a development card or a verified frozen/release card."""
+    """Render a conservative development card or evidence-bound frozen card."""
     if mode == "development":
-        if readiness_report is not None:
+        if readiness_report is not None or verified_context is not None:
             raise ContractValidationError(
                 "development cards do not accept freeze-readiness evidence"
             )
-        return _render_development_card(registry)
-    if mode in ("frozen", "release"):
-        if readiness_report is None:
+        if registry is None:
             raise ContractValidationError(
-                "frozen dataset cards require freeze-readiness evidence"
+                "development cards require a validated registry"
             )
-        return _render_frozen_card(registry, readiness_report)
+        return _render_development_card(registry)
+    if mode == "release":
+        raise ContractValidationError(
+            "release mode is disabled until release-specific governance is implemented"
+        )
+    if mode == "frozen":
+        if readiness_report is not None:
+            raise ContractValidationError(
+                "frozen cards require VerifiedFreezeContext, not a detached report"
+            )
+        if verified_context is None:
+            raise ContractValidationError(
+                "frozen dataset cards require VerifiedFreezeContext"
+            )
+        if registry is not None and registry != verified_context.registry:
+            raise ContractValidationError(
+                "frozen card registry must come from VerifiedFreezeContext"
+            )
+        return _render_frozen_card(verified_context)
     raise ContractValidationError(
         "dataset card mode must be development, frozen, or release"
     )

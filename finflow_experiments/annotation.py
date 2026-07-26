@@ -14,6 +14,7 @@ from finflow_core.dataset_contracts import (
     AnnotationRecord,
     CanonicalFact,
     load_annotation_bundle,
+    material_disagreement_fields,
 )
 
 
@@ -108,47 +109,12 @@ def detect_material_disagreements(
     absolute_tolerance: Decimal = Decimal("0"),
     relative_tolerance: Decimal = Decimal("0"),
 ) -> Tuple[str, ...]:
-    disagreements: List[str] = []
-    if first.record_id != second.record_id:
-        return ("record_id",)
-    if first.task_stratum != second.task_stratum:
-        disagreements.append("task_stratum")
-    if first.document_type != second.document_type:
-        disagreements.append("document_type")
-    left_facts = _facts_by_label(first)
-    right_facts = _facts_by_label(second)
-    if set(left_facts) != set(right_facts):
-        disagreements.append("canonical_fact_set")
-    for label in sorted(set(left_facts) & set(right_facts)):
-        left = left_facts[label]
-        right = right_facts[label]
-        if left.fact_type != right.fact_type or left.raw_value != right.raw_value:
-            disagreements.append(f"canonical_fact:{label}")
-            continue
-        if (left.numeric_value is None) != (right.numeric_value is None):
-            disagreements.append(f"numeric_fact:{label}")
-        elif left.numeric_value is not None and right.numeric_value is not None:
-            agrees, _, _ = numeric_agreement(
-                left.numeric_value,
-                right.numeric_value,
-                absolute_tolerance,
-                relative_tolerance,
-            )
-            if not agrees:
-                disagreements.append(f"numeric_fact:{label}")
-        if left.currency != right.currency or left.unit != right.unit:
-            disagreements.append(f"unit_or_currency:{label}")
-    if {item.warning_id for item in first.expected_warnings} != {
-        item.warning_id for item in second.expected_warnings
-    }:
-        disagreements.append("expected_warnings")
-    if set(first.material_risks) != set(second.material_risks):
-        disagreements.append("material_risks")
-    if {
-        item.evidence_id for item in first.evidence_references
-    } != {item.evidence_id for item in second.evidence_references}:
-        disagreements.append("evidence_references")
-    return tuple(dict.fromkeys(disagreements))
+    return material_disagreement_fields(
+        first,
+        second,
+        absolute_tolerance=absolute_tolerance,
+        relative_tolerance=relative_tolerance,
+    )
 
 
 def _metric(

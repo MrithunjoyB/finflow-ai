@@ -134,22 +134,91 @@ def _assignment_digest(
     policy: DatasetSplitPolicy,
     protected: bool,
 ) -> str:
-    payload = {
-        "record_id": record.candidate_id,
-        "assigned_split": split_label,
-        "group_ids": list(record.related_group_ids),
-        "assignment_reason": (
-            "deterministic group-first assignment; all related identifiers remain together"
-        ),
-        "policy_version": policy.policy_version,
-        "field_registry_version": policy.field_registry_version,
-        "balancing_fields": list(policy.balancing_fields),
-        "grouping_fields": list(policy.grouping_fields),
-        "balance_tolerance": str(policy.balance_tolerance),
-        "seed": policy.random_seed,
-        "protected_holdout": protected,
-        "amendment_id": policy.amendment_id,
-    }
+    if policy.deterministic_algorithm_version == LEGACY_ALGORITHM_VERSION:
+        payload = {
+            "record_id": record.candidate_id,
+            "assigned_split": split_label,
+            "group_ids": list(record.related_group_ids),
+            "assignment_reason": (
+                "deterministic group-first assignment; all related identifiers remain together"
+            ),
+            "policy_version": policy.policy_version,
+            "field_registry_version": policy.field_registry_version,
+            "balancing_fields": list(policy.balancing_fields),
+            "grouping_fields": list(policy.grouping_fields),
+            "balance_tolerance": str(policy.balance_tolerance),
+            "seed": policy.random_seed,
+            "protected_holdout": protected,
+            "amendment_id": policy.amendment_id,
+        }
+    else:
+        payload = {
+            "record_id": record.candidate_id,
+            "lifecycle_class": record.lifecycle_class.value,
+            "origin_lifecycle_class": record.origin_lifecycle_class.value,
+            "stratum": record.proposed_stratum,
+            "media_type": record.media_type,
+            "source_type": record.source_provenance.source_type,
+            "data_classification": (
+                record.privacy_review.data_classification.value
+            ),
+            "entity_group_id": record.entity_group_id,
+            "template_family_id": record.template_family_id,
+            "source_family_id": record.source_provenance.source_family_id,
+            "underlying_record_id": record.underlying_record_id,
+            "reporting_period": record.reporting_period,
+            "generator_family_id": record.generator_family_id,
+            "translation_group_id": record.translation_group_id,
+            "document_fingerprint": record.document_fingerprint,
+            "normalised_text_fingerprint": (
+                record.normalised_text_fingerprint
+            ),
+            "declared_balancing_values": {
+                field: _field_value(record, field)
+                for field in policy.balancing_fields
+            },
+            "declared_grouping_values": {
+                field: _group_value(record, field)
+                for field in policy.grouping_fields
+            },
+            "unresolved_grouping_fields": list(
+                record.unresolved_grouping_fields
+            ),
+            "assigned_split": split_label,
+            "group_ids": list(
+                _declared_group_ids(record, policy.grouping_fields)
+            ),
+            "assignment_reason": (
+                "deterministic group-first assignment; all related identifiers remain together"
+            ),
+            "policy_version": policy.policy_version,
+            "field_registry_version": policy.field_registry_version,
+            "algorithm_version": policy.deterministic_algorithm_version,
+            "allowed_lifecycle_classes": [
+                item.value for item in policy.allowed_lifecycle_classes
+            ],
+            "balancing_fields": list(policy.balancing_fields),
+            "grouping_fields": list(policy.grouping_fields),
+            "split_allocations": dataset_contract_to_dict(
+                policy.split_allocations
+            ),
+            "balance_tolerance": str(policy.balance_tolerance),
+            "leakage_threshold": str(policy.leakage_threshold),
+            "protected_holdout_rules": list(
+                policy.protected_holdout_rules
+            ),
+            "required_pilot_strata": list(policy.required_pilot_strata),
+            "seed": policy.random_seed,
+            "protected_holdout": protected,
+            "amendment_id": policy.amendment_id,
+            "previous_assignment_sha256": (
+                policy.previous_assignment_sha256
+            ),
+            "previous_policy_version": policy.previous_policy_version,
+            "changed_assignment_record_ids": list(
+                policy.changed_assignment_record_ids
+            ),
+        }
     encoded = json.dumps(
         payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
     ).encode("utf-8")
@@ -297,6 +366,21 @@ def plan_split(
         raise ContractValidationError(
             f"unsupported split algorithm version: {policy.deterministic_algorithm_version}"
         )
+    replacement_evidence_declared = any(
+        value is not None
+        for value in (
+            policy.amendment_id,
+            policy.amendment_reason,
+            policy.amendment_reviewer_id,
+            policy.amendment_timestamp,
+            policy.previous_assignment_sha256,
+            policy.previous_policy_version,
+        )
+    ) or bool(policy.changed_assignment_record_ids)
+    if replacement_evidence_declared and not previous_assignments:
+        raise ContractValidationError(
+            "protected replacement intent requires the previous assignment artefact"
+        )
     records = [
         record
         for record in registry.records
@@ -388,7 +472,20 @@ def plan_split(
         for record in component:
             split_by_record[record.candidate_id] = chosen
             assigned_counts[chosen] += 1
+    actual_counts = {
+        label: assigned_counts[label] for label in targets
+    }
+    if actual_counts != targets:
+        raise ContractValidationError(
+            "grouped allocation is infeasible: actual counts violate the "
+            "fixed split target or proportional allocation target"
+        )
     if previous_assignments:
+        if {item.record_id for item in previous_assignments} != allowed_ids:
+            raise ContractValidationError(
+                "previous assignment artefact must exactly cover the prior "
+                "target records in the same dataset lineage"
+            )
         if policy.previous_assignment_sha256 != assignment_set_digest(
             previous_assignments
         ):
@@ -449,6 +546,23 @@ def plan_split(
         )
     assignments = tuple(created)
     if previous_assignments:
+        previous_by_id = {
+            item.record_id: item for item in previous_assignments
+        }
+        changed_ids = tuple(
+            sorted(
+                item.record_id
+                for item in assignments
+                if previous_by_id[item.record_id].assigned_split
+                != item.assigned_split
+            )
+        )
+        if changed_ids != tuple(
+            sorted(policy.changed_assignment_record_ids)
+        ):
+            raise ContractValidationError(
+                "protected reassignment changed record IDs do not match the amendment"
+            )
         validate_protected_reassignment(previous_assignments, assignments)
     balance = _balance_report(records, split_by_record, policy, targets)
     _validate_balance_tolerance(balance)

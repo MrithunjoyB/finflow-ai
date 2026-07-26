@@ -8,6 +8,7 @@ behaviour.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass, field, fields
@@ -27,17 +28,22 @@ ANNOTATION_SCHEMA_VERSION = "1.0.0"
 CALCULATION_VERSION = "1.0.0"
 HARDENED_GOVERNANCE_SCHEMA_VERSION = "2.0.0"
 HARDENED_ANNOTATION_SCHEMA_VERSION = "2.0.0"
+EVIDENCE_BOUND_GOVERNANCE_SCHEMA_VERSION = "3.0.0"
+EVIDENCE_BOUND_ANNOTATION_SCHEMA_VERSION = "3.0.0"
 SUPPORTED_GOVERNANCE_SCHEMA_VERSIONS = (
     SCHEMA_VERSION,
     HARDENED_GOVERNANCE_SCHEMA_VERSION,
+    EVIDENCE_BOUND_GOVERNANCE_SCHEMA_VERSION,
 )
 SUPPORTED_ANNOTATION_SCHEMA_VERSIONS = (
     ANNOTATION_SCHEMA_VERSION,
     HARDENED_ANNOTATION_SCHEMA_VERSION,
+    EVIDENCE_BOUND_ANNOTATION_SCHEMA_VERSION,
 )
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 SEMVER_PATTERN = re.compile(r"^\d+\.\d+\.\d+$")
 LOCAL_DRIVE_PATTERN = re.compile(r"^[A-Za-z]:[\\/]")
+TARGET_USE_ID_PATTERN = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$")
 
 
 class LifecycleClass(str, Enum):
@@ -444,7 +450,10 @@ class WorkflowTransitionRecord:
             raise ContractValidationError("from_state must be a WorkflowState")
         if not isinstance(self.to_state, WorkflowState):
             raise ContractValidationError("to_state must be a WorkflowState")
-        validate_workflow_transition(self.from_state, self.to_state)
+        if self.from_state is self.to_state:
+            raise ContractValidationError(
+                "workflow transitions must change state"
+            )
         for name in (
             "reason",
             "actor_id",
@@ -781,7 +790,6 @@ class CandidateDatasetRecord:
             raise ContractValidationError(
                 "workflow_history must end at the current workflow_state"
             )
-        validate_workflow_history(self.workflow_history)
         validate_lifecycle_integrity(
             self.origin_lifecycle_class,
             self.lifecycle_class,
@@ -937,7 +945,11 @@ class GovernanceRegistry:
                 "Phase 1C governance registries must have development status"
             )
         if (
-            self.schema_version == HARDENED_GOVERNANCE_SCHEMA_VERSION
+            self.schema_version
+            in (
+                HARDENED_GOVERNANCE_SCHEMA_VERSION,
+                EVIDENCE_BOUND_GOVERNANCE_SCHEMA_VERSION,
+            )
             and self.status not in ("development", "frozen", "released")
         ):
             raise ContractValidationError(
@@ -988,6 +1000,36 @@ class GovernanceRegistry:
                     raise ContractValidationError(
                         "hardened governance records require documented workflow transitions"
                     )
+        if self.schema_version in (
+            SCHEMA_VERSION,
+            HARDENED_GOVERNANCE_SCHEMA_VERSION,
+        ):
+            for record in self.records:
+                _validate_legacy_lifecycle_policy(record)
+        if self.schema_version == EVIDENCE_BOUND_GOVERNANCE_SCHEMA_VERSION:
+            target_use_values = self.intended_uses + self.prohibited_uses
+            for record in self.records:
+                target_use_values += (
+                    record.consent_record.permitted_research_uses
+                    + record.consent_record.prohibited_uses
+                )
+            if any(
+                not TARGET_USE_ID_PATTERN.fullmatch(value)
+                for value in target_use_values
+            ):
+                raise ContractValidationError(
+                    "evidence-bound target uses must be canonical identifiers"
+                )
+            for record in self.records:
+                if len(record.workflow_history) > 1 and not (
+                    record.workflow_transition_records
+                ):
+                    raise ContractValidationError(
+                        "evidence-bound governance records require documented workflow transitions"
+                    )
+        else:
+            for record in self.records:
+                validate_workflow_history(record.workflow_history)
 
 
 @dataclass(frozen=True)
@@ -1294,6 +1336,16 @@ class AnnotationRecord:
 
 
 @dataclass(frozen=True)
+class AdjudicatedFieldResolution:
+    field_name: str
+    selected_annotation_id: str
+
+    def __post_init__(self) -> None:
+        _non_blank(self.field_name, "field_name")
+        _non_blank(self.selected_annotation_id, "selected_annotation_id")
+
+
+@dataclass(frozen=True)
 class AdjudicationRecord:
     record_id: str
     disputed_fields: Tuple[str, ...]
@@ -1304,6 +1356,12 @@ class AdjudicationRecord:
     escalation_status: EscalationStatus
     confidence: Decimal
     timestamp: datetime
+    adjudication_id: Optional[str] = None
+    annotation_schema_version: Optional[str] = None
+    resolved_fields: Tuple[str, ...] = field(default_factory=tuple)
+    field_resolutions: Tuple[AdjudicatedFieldResolution, ...] = field(
+        default_factory=tuple
+    )
 
     def __post_init__(self) -> None:
         _non_blank(self.record_id, "record_id")
@@ -1331,6 +1389,58 @@ class AdjudicationRecord:
         _require_decimal(self.confidence, "confidence")
         _confidence(self.confidence)
         _datetime(self.timestamp, "timestamp")
+        _optional_text(self.adjudication_id, "adjudication_id")
+        if self.annotation_schema_version is not None:
+            _semver(
+                self.annotation_schema_version,
+                "annotation_schema_version",
+            )
+            if (
+                self.annotation_schema_version
+                not in SUPPORTED_ANNOTATION_SCHEMA_VERSIONS
+            ):
+                raise ContractValidationError(
+                    "annotation schema version mismatch"
+                )
+        if not isinstance(self.resolved_fields, tuple):
+            object.__setattr__(
+                self,
+                "resolved_fields",
+                _strings(
+                    self.resolved_fields,
+                    "resolved_fields",
+                    allow_empty=True,
+                ),
+            )
+        if self.resolved_fields and set(self.resolved_fields) != set(
+            self.disputed_fields
+        ):
+            raise ContractValidationError(
+                "adjudication resolved fields must exactly match disputed fields"
+            )
+        if not isinstance(self.field_resolutions, tuple):
+            object.__setattr__(
+                self,
+                "field_resolutions",
+                tuple(self.field_resolutions),
+            )
+        if any(
+            not isinstance(item, AdjudicatedFieldResolution)
+            for item in self.field_resolutions
+        ):
+            raise ContractValidationError(
+                "field_resolutions must contain typed adjudication resolutions"
+            )
+        _unique(
+            [item.field_name for item in self.field_resolutions],
+            "adjudication field resolutions",
+        )
+        if self.field_resolutions and {
+            item.field_name for item in self.field_resolutions
+        } != set(self.resolved_fields):
+            raise ContractValidationError(
+                "adjudication field resolutions must exactly cover resolved fields"
+            )
 
 
 @dataclass(frozen=True)
@@ -1384,6 +1494,10 @@ class GoldAnnotation:
     unsupported_conclusion_boundaries: Tuple[
         LinkedGovernanceReference, ...
     ] = field(default_factory=tuple)
+    adjudication_id: Optional[str] = None
+    adjudication_digest: Optional[str] = None
+    resolved_fields: Tuple[str, ...] = field(default_factory=tuple)
+    document_type: Optional[str] = None
 
     def __post_init__(self) -> None:
         for name in ("record_id", "task_stratum"):
@@ -1436,6 +1550,20 @@ class GoldAnnotation:
             )
         _optional_text(self.final_adjudicator_id, "final_adjudicator_id")
         _optional_text(self.adjudication_rationale, "adjudication_rationale")
+        _optional_text(self.adjudication_id, "adjudication_id")
+        _optional_text(self.document_type, "document_type")
+        if self.adjudication_digest is not None:
+            _sha256(self.adjudication_digest, "adjudication_digest")
+        if not isinstance(self.resolved_fields, tuple):
+            object.__setattr__(
+                self,
+                "resolved_fields",
+                _strings(
+                    self.resolved_fields,
+                    "resolved_fields",
+                    allow_empty=True,
+                ),
+            )
         _datetime(self.finalisation_timestamp, "finalisation_timestamp")
         if not self.acceptable_answer_boundaries:
             raise ContractValidationError(
@@ -1543,16 +1671,52 @@ def validate_annotation_references(
             )
 
 
-def _material_disagreement_fields(
+def material_disagreement_fields(
     first: AnnotationRecord,
     second: AnnotationRecord,
+    *,
+    absolute_tolerance: Decimal = Decimal("0"),
+    relative_tolerance: Decimal = Decimal("0"),
 ) -> Tuple[str, ...]:
+    if first.record_id != second.record_id:
+        return ("record_id",)
     fields = []
     if first.task_stratum != second.task_stratum:
         fields.append("task_stratum")
     if first.document_type != second.document_type:
         fields.append("document_type")
-    if first.canonical_facts != second.canonical_facts:
+    left_facts = {item.label: item for item in first.canonical_facts}
+    right_facts = {item.label: item for item in second.canonical_facts}
+    facts_disagree = set(left_facts) != set(right_facts)
+    for label in sorted(set(left_facts) & set(right_facts)):
+        left = left_facts[label]
+        right = right_facts[label]
+        if (
+            left.fact_type != right.fact_type
+            or left.raw_value != right.raw_value
+            or left.currency != right.currency
+            or left.unit != right.unit
+            or (left.numeric_value is None) != (right.numeric_value is None)
+        ):
+            facts_disagree = True
+            continue
+        if left.numeric_value is not None and right.numeric_value is not None:
+            difference = abs(left.numeric_value - right.numeric_value)
+            denominator = max(
+                abs(left.numeric_value),
+                abs(right.numeric_value),
+            )
+            relative = (
+                Decimal("0")
+                if denominator == 0
+                else difference / denominator
+            )
+            if (
+                difference > absolute_tolerance
+                and relative > relative_tolerance
+            ):
+                facts_disagree = True
+    if facts_disagree:
         fields.append("canonical_facts")
     if first.expected_calculations != second.expected_calculations:
         fields.append("expected_calculations")
@@ -1576,6 +1740,66 @@ def _material_disagreement_fields(
     ):
         fields.append("acceptable_answer_boundaries")
     return tuple(fields)
+
+
+def _gold_material_state(gold: GoldAnnotation) -> Dict[str, Any]:
+    return {
+        "task_stratum": gold.task_stratum,
+        "document_type": gold.document_type,
+        "canonical_facts": dataset_contract_to_dict(gold.canonical_facts),
+        "evidence_references": [
+            {
+                key: value
+                for key, value in dataset_contract_to_dict(item).items()
+                if key != "verified_by"
+            }
+            for item in gold.evidence_references
+        ],
+        "expected_calculations": dataset_contract_to_dict(
+            gold.expected_calculations
+        ),
+        "expected_warnings": dataset_contract_to_dict(
+            gold.expected_warnings
+        ),
+        "material_risks": list(gold.material_risks),
+        "acceptable_answer_boundaries": sorted(
+            gold.acceptable_answer_boundaries
+        ),
+        "unsupported_conclusions": list(
+            gold.prohibited_unsupported_conclusions
+        ),
+    }
+
+
+def _annotation_material_state(annotation: AnnotationRecord) -> Dict[str, Any]:
+    return {
+        "task_stratum": annotation.task_stratum,
+        "document_type": annotation.document_type,
+        "canonical_facts": dataset_contract_to_dict(
+            annotation.canonical_facts
+        ),
+        "evidence_references": [
+            {
+                key: value
+                for key, value in dataset_contract_to_dict(item).items()
+                if key != "verified_by"
+            }
+            for item in annotation.evidence_references
+        ],
+        "expected_calculations": dataset_contract_to_dict(
+            annotation.expected_calculations
+        ),
+        "expected_warnings": dataset_contract_to_dict(
+            annotation.expected_warnings
+        ),
+        "material_risks": list(annotation.material_risks),
+        "acceptable_answer_boundaries": sorted(
+            annotation.acceptable_response_variations
+        ),
+        "unsupported_conclusions": list(
+            annotation.prohibited_unsupported_conclusions
+        ),
+    }
 
 
 @dataclass(frozen=True)
@@ -1614,6 +1838,10 @@ class AnnotationBundle:
             [item.assignment_id for item in self.assignments], "assignment IDs"
         )
         _unique([item.annotation_id for item in self.annotations], "annotation IDs")
+        _unique(
+            [item.record_id for item in self.adjudications],
+            "duplicate adjudication record IDs",
+        )
         _unique(
             [item.record_id for item in self.gold_annotations],
             "gold annotation record IDs",
@@ -1690,6 +1918,13 @@ class AnnotationBundle:
                 raise ContractValidationError(
                     "adjudication annotation IDs must resolve within the bundle"
                 )
+            if any(
+                annotation.record_id != decision.record_id
+                for annotation in resolved
+            ):
+                raise ContractValidationError(
+                    "every adjudication annotation must belong to the same record"
+                )
             if decision.adjudicator_id in {
                 item.annotator_id for item in resolved
             }:
@@ -1699,7 +1934,7 @@ class AnnotationBundle:
         if self.lifecycle_class in (
             LifecycleClass.PILOT_BENCHMARK,
             LifecycleClass.MAIN_BENCHMARK,
-        ):
+        ) or self.schema_version == EVIDENCE_BOUND_ANNOTATION_SCHEMA_VERSION:
             benchmark_record_ids = {
                 item.record_id for item in self.assignments
             } | set(by_record)
@@ -1730,7 +1965,7 @@ class AnnotationBundle:
                     raise ContractValidationError(
                         f"benchmark record {record_id} requires a final gold annotation"
                     )
-                disagreements = _material_disagreement_fields(
+                disagreements = material_disagreement_fields(
                     values[0],
                     values[1],
                 )
@@ -1751,15 +1986,66 @@ class AnnotationBundle:
                         raise ContractValidationError(
                             "adjudication must cover every material disagreement field"
                         )
-                if not gold.agreement_metrics:
+                    if set(decision.disputed_fields) != set(disagreements):
+                        raise ContractValidationError(
+                            "adjudication disputed fields must exactly match "
+                            "detected material disagreements"
+                        )
+                    if set(decision.independent_annotation_ids) != {
+                        item.annotation_id for item in values
+                    }:
+                        raise ContractValidationError(
+                            "adjudication must cite the intended same-record "
+                            "independent annotations"
+                        )
+                    resolutions = {
+                        item.field_name: item.selected_annotation_id
+                        for item in decision.field_resolutions
+                    }
+                    if set(resolutions) != set(disagreements) or any(
+                        selected not in decision.independent_annotation_ids
+                        for selected in resolutions.values()
+                    ):
+                        raise ContractValidationError(
+                            "adjudication field resolutions must select a "
+                            "cited annotation for every disagreement"
+                        )
+                    decision_digest = hashlib.sha256(
+                        deterministic_json(decision).encode("utf-8")
+                    ).hexdigest()
+                    if (
+                        decision.adjudication_id is None
+                        or decision.annotation_schema_version
+                        != self.schema_version
+                        or set(decision.resolved_fields) != set(disagreements)
+                        or gold.adjudication_id != decision.adjudication_id
+                        or gold.adjudication_digest != decision_digest
+                        or set(gold.resolved_fields) != set(disagreements)
+                    ):
+                        raise ContractValidationError(
+                            "gold must be cryptographically bound to the final adjudication"
+                        )
+                elif decision is not None:
                     raise ContractValidationError(
-                        "benchmark gold requires agreement report coverage"
+                        "duplicate adjudication or adjudication without a "
+                        "material disagreement is invalid"
+                    )
+                elif (
+                    gold.adjudication_id is not None
+                    or gold.adjudication_digest is not None
+                    or gold.resolved_fields
+                ):
+                    raise ContractValidationError(
+                        "unadjudicated gold cannot claim adjudication binding"
                     )
                 validate_annotation_references(
                     gold,
                     require_hardened_boundaries=(
                         self.schema_version
-                        == HARDENED_ANNOTATION_SCHEMA_VERSION
+                        in (
+                            HARDENED_ANNOTATION_SCHEMA_VERSION,
+                            EVIDENCE_BOUND_ANNOTATION_SCHEMA_VERSION,
+                        )
                     ),
                 )
                 for value in values:
@@ -1767,8 +2053,55 @@ class AnnotationBundle:
                         value,
                         require_hardened_boundaries=(
                             self.schema_version
-                            == HARDENED_ANNOTATION_SCHEMA_VERSION
+                            in (
+                                HARDENED_ANNOTATION_SCHEMA_VERSION,
+                                EVIDENCE_BOUND_ANNOTATION_SCHEMA_VERSION,
+                            )
                         ),
+                    )
+                gold_state = _gold_material_state(gold)
+                annotation_states = tuple(
+                    _annotation_material_state(item) for item in values
+                )
+                if not disagreements and (
+                    gold_state != annotation_states[0]
+                    or gold_state != annotation_states[1]
+                ):
+                    raise ContractValidationError(
+                        "gold content must match the unanimous annotations"
+                    )
+                if disagreements:
+                    annotation_states_by_id = {
+                        item.annotation_id: _annotation_material_state(item)
+                        for item in values
+                    }
+                    resolutions = {
+                        item.field_name: item.selected_annotation_id
+                        for item in decision.field_resolutions  # type: ignore[union-attr]
+                    }
+                    for field, value in gold_state.items():
+                        if field not in set(disagreements) and any(
+                            state[field] != value
+                            for state in annotation_states
+                        ):
+                            raise ContractValidationError(
+                                "gold content for undisputed fields must match "
+                                "the independent annotations"
+                            )
+                        if (
+                            field in set(disagreements)
+                            and value
+                            != annotation_states_by_id[
+                                resolutions[field]
+                            ][field]
+                        ):
+                            raise ContractValidationError(
+                                "gold content must correspond to the "
+                                "adjudication resolution"
+                            )
+                if not gold.agreement_metrics:
+                    raise ContractValidationError(
+                        "benchmark gold requires agreement report coverage"
                     )
 
 
@@ -1822,6 +2155,10 @@ class DatasetSplitPolicy:
     amendment_reviewer_id: Optional[str] = None
     amendment_timestamp: Optional[datetime] = None
     previous_assignment_sha256: Optional[str] = None
+    previous_policy_version: Optional[str] = None
+    changed_assignment_record_ids: Tuple[str, ...] = field(
+        default_factory=tuple
+    )
 
     def __post_init__(self) -> None:
         _semver(self.policy_version, "policy_version")
@@ -1919,11 +2256,28 @@ class DatasetSplitPolicy:
                 self.previous_assignment_sha256,
                 "previous_assignment_sha256",
             )
+        if self.previous_policy_version is not None:
+            _semver(self.previous_policy_version, "previous_policy_version")
+        if not isinstance(self.changed_assignment_record_ids, tuple):
+            object.__setattr__(
+                self,
+                "changed_assignment_record_ids",
+                _strings(
+                    self.changed_assignment_record_ids,
+                    "changed_assignment_record_ids",
+                    allow_empty=True,
+                ),
+            )
+        _unique(
+            self.changed_assignment_record_ids,
+            "changed_assignment_record_ids",
+        )
         amendment_metadata = (
             self.amendment_reason,
             self.amendment_reviewer_id,
             self.amendment_timestamp,
             self.previous_assignment_sha256,
+            self.previous_policy_version,
         )
         if self.amendment_id is None and any(
             item is not None for item in amendment_metadata
@@ -1936,6 +2290,24 @@ class DatasetSplitPolicy:
         ):
             raise ContractValidationError(
                 "amendments require reason, reviewer, timestamp, and previous assignment hash"
+            )
+        if self.amendment_id is None and self.changed_assignment_record_ids:
+            raise ContractValidationError(
+                "changed assignment records require an amendment"
+            )
+        if (
+            self.amendment_id is not None
+            and not self.changed_assignment_record_ids
+        ):
+            raise ContractValidationError(
+                "protected reassignment amendments require changed record IDs"
+            )
+        if (
+            self.previous_policy_version is not None
+            and self.previous_policy_version == self.policy_version
+        ):
+            raise ContractValidationError(
+                "protected reassignment requires a new policy version"
             )
         if any(
             item.protected_holdout for item in self.split_allocations
@@ -2096,10 +2468,12 @@ class LeakageAuditResult:
     dimensions: Tuple[LeakageDimensionReport, ...] = field(default_factory=tuple)
     qualification_status: str = "qualified"
     registry_created_at: Optional[datetime] = None
+    dataset_id: str = "legacy-unbound"
 
     def __post_init__(self) -> None:
         for name in ("audit_id", "severity"):
             _non_blank(getattr(self, name), name)
+        _non_blank(self.dataset_id, "dataset_id")
         _semver(self.dataset_version, "dataset_version")
         _semver(self.algorithm_version, "algorithm_version")
         for name, expected in (
@@ -2404,21 +2778,6 @@ def validate_lifecycle_integrity(
     transitions: Sequence[LifecycleTransition],
 ) -> None:
     """Ensure immutable origin and explicit class-transition history agree."""
-    forbidden_targets = {
-        LifecycleClass.ENGINEERING_FIXTURE: {
-            LifecycleClass.ANNOTATION_CALIBRATION,
-            LifecycleClass.PILOT_BENCHMARK,
-            LifecycleClass.MAIN_BENCHMARK,
-        },
-        LifecycleClass.ANNOTATION_CALIBRATION: {
-            LifecycleClass.PILOT_BENCHMARK,
-            LifecycleClass.MAIN_BENCHMARK,
-        },
-        LifecycleClass.PILOT_BENCHMARK: {
-            LifecycleClass.MAIN_BENCHMARK,
-        },
-        LifecycleClass.MAIN_BENCHMARK: set(),
-    }
     if current is not origin and not transitions:
         if origin is LifecycleClass.ENGINEERING_FIXTURE:
             raise ContractValidationError(
@@ -2447,20 +2806,6 @@ def validate_lifecycle_integrity(
             raise ContractValidationError(
                 "lifecycle transition history is not contiguous"
             )
-        if transition.to_lifecycle_class in forbidden_targets[origin]:
-            if origin is LifecycleClass.ENGINEERING_FIXTURE:
-                raise ContractValidationError(
-                    "engineering fixtures cannot be promoted to calibration, "
-                    "pilot, or main benchmark evidence"
-                )
-            if origin is LifecycleClass.ANNOTATION_CALIBRATION:
-                raise ContractValidationError(
-                    "annotation calibration origins cannot be promoted to "
-                    "pilot or main benchmark evidence"
-                )
-            raise ContractValidationError(
-                "pilot benchmark origins cannot silently become main benchmark evidence"
-            )
         if prior_timestamp is not None and transition.timestamp < prior_timestamp:
             raise ContractValidationError(
                 "lifecycle transition timestamps must be chronological"
@@ -2470,6 +2815,47 @@ def validate_lifecycle_integrity(
     if expected is not current:
         raise ContractValidationError(
             "current lifecycle must agree with lifecycle transition history"
+        )
+
+
+def _validate_legacy_lifecycle_policy(record: CandidateDatasetRecord) -> None:
+    """Retain schema-2 transition semantics outside schema-3 policy execution."""
+    forbidden_targets = {
+        LifecycleClass.ENGINEERING_FIXTURE: {
+            LifecycleClass.ANNOTATION_CALIBRATION,
+            LifecycleClass.PILOT_BENCHMARK,
+            LifecycleClass.MAIN_BENCHMARK,
+        },
+        LifecycleClass.ANNOTATION_CALIBRATION: {
+            LifecycleClass.PILOT_BENCHMARK,
+            LifecycleClass.MAIN_BENCHMARK,
+        },
+        LifecycleClass.PILOT_BENCHMARK: {
+            LifecycleClass.MAIN_BENCHMARK,
+        },
+        LifecycleClass.MAIN_BENCHMARK: set(),
+    }
+    for transition in record.lifecycle_transitions:
+        if (
+            transition.to_lifecycle_class
+            not in forbidden_targets[record.origin_lifecycle_class]
+        ):
+            continue
+        if record.origin_lifecycle_class is LifecycleClass.ENGINEERING_FIXTURE:
+            raise ContractValidationError(
+                "engineering fixtures cannot be promoted to calibration, "
+                "pilot, or main benchmark evidence"
+            )
+        if (
+            record.origin_lifecycle_class
+            is LifecycleClass.ANNOTATION_CALIBRATION
+        ):
+            raise ContractValidationError(
+                "annotation calibration origins cannot be promoted to "
+                "pilot or main benchmark evidence"
+            )
+        raise ContractValidationError(
+            "pilot benchmark origins cannot silently become main benchmark evidence"
         )
 
 
@@ -2800,6 +3186,18 @@ def governance_registry_from_dict(data: Any) -> GovernanceRegistry:
     raw = _strict(data, GovernanceRegistry)
     if not isinstance(raw["records"], list):
         raise ContractValidationError("records must be an array")
+    if raw["schema_version"] != EVIDENCE_BOUND_GOVERNANCE_SCHEMA_VERSION:
+        for record in raw["records"]:
+            if not isinstance(record, Mapping):
+                raise ContractValidationError(
+                    "governance records must be objects"
+                )
+            history = tuple(
+                _enum(item, WorkflowState, "workflow_history")
+                for item in record.get("workflow_history", ())
+            )
+            if history:
+                validate_workflow_history(history)
     return GovernanceRegistry(
         schema_version=raw["schema_version"],
         dataset_name=raw["dataset_name"],
@@ -2985,7 +3383,23 @@ def _agreement_from_dict(data: Any) -> AgreementMetric:
     )
 
 
+def _adjudicated_field_resolution_from_dict(
+    data: Any,
+) -> AdjudicatedFieldResolution:
+    raw = _strict(data, AdjudicatedFieldResolution)
+    return AdjudicatedFieldResolution(
+        field_name=raw["field_name"],
+        selected_annotation_id=raw["selected_annotation_id"],
+    )
+
+
 def _adjudication_from_dict(data: Any) -> AdjudicationRecord:
+    if isinstance(data, Mapping):
+        data = dict(data)
+        data.setdefault("adjudication_id", None)
+        data.setdefault("annotation_schema_version", None)
+        data.setdefault("resolved_fields", [])
+        data.setdefault("field_resolutions", [])
     raw = _strict(data, AdjudicationRecord)
     return AdjudicationRecord(
         record_id=raw["record_id"],
@@ -3005,6 +3419,15 @@ def _adjudication_from_dict(data: Any) -> AdjudicationRecord:
         ),
         confidence=_confidence(raw["confidence"]),
         timestamp=_datetime(raw["timestamp"], "timestamp"),
+        adjudication_id=raw["adjudication_id"],
+        annotation_schema_version=raw["annotation_schema_version"],
+        resolved_fields=_strings(
+            raw["resolved_fields"], "resolved_fields", allow_empty=True
+        ),
+        field_resolutions=tuple(
+            _adjudicated_field_resolution_from_dict(item)
+            for item in raw["field_resolutions"]
+        ),
     )
 
 
@@ -3013,6 +3436,10 @@ def _gold_from_dict(data: Any) -> GoldAnnotation:
         data = dict(data)
         data.setdefault("material_risk_references", [])
         data.setdefault("unsupported_conclusion_boundaries", [])
+        data.setdefault("adjudication_id", None)
+        data.setdefault("adjudication_digest", None)
+        data.setdefault("resolved_fields", [])
+        data.setdefault("document_type", None)
     raw = _strict(data, GoldAnnotation)
     return GoldAnnotation(
         record_id=raw["record_id"],
@@ -3058,12 +3485,31 @@ def _gold_from_dict(data: Any) -> GoldAnnotation:
             _linked_reference_from_dict(item)
             for item in raw["unsupported_conclusion_boundaries"]
         ),
+        adjudication_id=raw["adjudication_id"],
+        adjudication_digest=raw["adjudication_digest"],
+        resolved_fields=_strings(
+            raw["resolved_fields"], "resolved_fields", allow_empty=True
+        ),
+        document_type=raw["document_type"],
     )
 
 
 def annotation_bundle_from_dict(data: Any) -> AnnotationBundle:
     _no_absolute_local_path(data)
     raw = _strict(data, AnnotationBundle)
+    if raw["schema_version"] == EVIDENCE_BOUND_ANNOTATION_SCHEMA_VERSION:
+        adjudication_fields = set(AdjudicationRecord.__dataclass_fields__)
+        gold_fields = set(GoldAnnotation.__dataclass_fields__)
+        for item in raw["adjudications"]:
+            if not isinstance(item, Mapping) or set(item) != adjudication_fields:
+                raise ContractValidationError(
+                    "schema 3.0.0 adjudications require every evidence-binding field"
+                )
+        for item in raw["gold_annotations"]:
+            if not isinstance(item, Mapping) or set(item) != gold_fields:
+                raise ContractValidationError(
+                    "schema 3.0.0 gold records require every evidence-binding field"
+                )
     return AnnotationBundle(
         schema_version=raw["schema_version"],
         bundle_id=raw["bundle_id"],
@@ -3094,13 +3540,17 @@ def split_policy_from_dict(data: Any) -> DatasetSplitPolicy:
     _no_absolute_local_path(data)
     if isinstance(data, Mapping):
         data = dict(data)
-        data.setdefault("field_registry_version", "1.0.0")
-        data.setdefault("balance_tolerance", "1")
-        data.setdefault("required_pilot_strata", [])
-        data.setdefault("amendment_reason", None)
-        data.setdefault("amendment_reviewer_id", None)
-        data.setdefault("amendment_timestamp", None)
-        data.setdefault("previous_assignment_sha256", None)
+        if data.get("policy_version") == "1.0.0":
+            data.setdefault("field_registry_version", "1.0.0")
+            data.setdefault("balance_tolerance", "1")
+            data.setdefault("required_pilot_strata", [])
+            data.setdefault("amendment_reason", None)
+            data.setdefault("amendment_reviewer_id", None)
+            data.setdefault("amendment_timestamp", None)
+            data.setdefault("previous_assignment_sha256", None)
+        if data.get("policy_version") in ("1.0.0", "2.0.0"):
+            data.setdefault("previous_policy_version", None)
+            data.setdefault("changed_assignment_record_ids", [])
     raw = _strict(data, DatasetSplitPolicy)
     return DatasetSplitPolicy(
         policy_version=raw["policy_version"],
@@ -3142,6 +3592,12 @@ def split_policy_from_dict(data: Any) -> DatasetSplitPolicy:
             else _datetime(raw["amendment_timestamp"], "amendment_timestamp")
         ),
         previous_assignment_sha256=raw["previous_assignment_sha256"],
+        previous_policy_version=raw["previous_policy_version"],
+        changed_assignment_record_ids=_strings(
+            raw["changed_assignment_record_ids"],
+            "changed_assignment_record_ids",
+            allow_empty=True,
+        ),
     )
 
 
@@ -3171,6 +3627,120 @@ def split_assignment_from_dict(data: Any) -> DatasetSplitAssignment:
             if raw["amendment_timestamp"] is None
             else _datetime(raw["amendment_timestamp"], "amendment_timestamp")
         ),
+    )
+
+
+def _leakage_pair_from_dict(data: Any) -> LeakagePair:
+    raw = _strict(data, LeakagePair)
+    return LeakagePair(
+        first_record_id=raw["first_record_id"],
+        second_record_id=raw["second_record_id"],
+        score=_decimal(raw["score"], "score"),
+        reason=raw["reason"],
+        crosses_split_boundary=raw["crosses_split_boundary"],
+    )
+
+
+def _split_level_count_from_dict(data: Any) -> SplitLevelCount:
+    raw = _strict(data, SplitLevelCount)
+    return SplitLevelCount(
+        split_label=raw["split_label"],
+        count=raw["count"],
+    )
+
+
+def _leakage_dimension_from_dict(data: Any) -> LeakageDimensionReport:
+    raw = _strict(data, LeakageDimensionReport)
+    return LeakageDimensionReport(
+        dimension=raw["dimension"],
+        executed=raw["executed"],
+        input_count=raw["input_count"],
+        inspected_count=raw["inspected_count"],
+        coverage=_decimal(raw["coverage"], "coverage"),
+        parameters=_strings(raw["parameters"], "parameters"),
+        finding_count=raw["finding_count"],
+        warnings=_strings(raw["warnings"], "warnings"),
+        status=raw["status"],
+    )
+
+
+def leakage_audit_from_dict(data: Any) -> LeakageAuditResult:
+    """Strictly parse every material field of a persisted leakage result."""
+    raw = _strict(data, LeakageAuditResult)
+    return LeakageAuditResult(
+        audit_id=raw["audit_id"],
+        dataset_version=raw["dataset_version"],
+        exact_duplicates=tuple(
+            _leakage_pair_from_dict(item) for item in raw["exact_duplicates"]
+        ),
+        normalised_duplicates=tuple(
+            _leakage_pair_from_dict(item)
+            for item in raw["normalised_duplicates"]
+        ),
+        near_duplicate_pairs=tuple(
+            _leakage_pair_from_dict(item)
+            for item in raw["near_duplicate_pairs"]
+        ),
+        group_leakage=_strings(raw["group_leakage"], "group_leakage"),
+        entity_leakage=_strings(raw["entity_leakage"], "entity_leakage"),
+        template_leakage=_strings(
+            raw["template_leakage"], "template_leakage"
+        ),
+        source_family_leakage=_strings(
+            raw["source_family_leakage"], "source_family_leakage"
+        ),
+        reporting_period_leakage=_strings(
+            raw["reporting_period_leakage"], "reporting_period_leakage"
+        ),
+        generator_family_leakage=_strings(
+            raw["generator_family_leakage"], "generator_family_leakage"
+        ),
+        translation_or_reformat_leakage=_strings(
+            raw["translation_or_reformat_leakage"],
+            "translation_or_reformat_leakage",
+        ),
+        split_level_counts=tuple(
+            _split_level_count_from_dict(item)
+            for item in raw["split_level_counts"]
+        ),
+        severity=raw["severity"],
+        passed=raw["passed"],
+        warnings=_strings(raw["warnings"], "warnings"),
+        algorithm_version=raw["algorithm_version"],
+        algorithm_parameters=_strings(
+            raw["algorithm_parameters"], "algorithm_parameters"
+        ),
+        timestamp=_datetime(raw["timestamp"], "timestamp"),
+        audit_digest=raw["audit_digest"],
+        registry_sha256=raw["registry_sha256"],
+        eligible_record_set_sha256=raw["eligible_record_set_sha256"],
+        content_fingerprints_sha256=raw["content_fingerprints_sha256"],
+        group_identifiers_sha256=raw["group_identifiers_sha256"],
+        assignments_sha256=raw["assignments_sha256"],
+        normalization_version=raw["normalization_version"],
+        shingle_size=raw["shingle_size"],
+        near_duplicate_threshold=_decimal(
+            raw["near_duplicate_threshold"],
+            "near_duplicate_threshold",
+        ),
+        exclusion_rules=_strings(raw["exclusion_rules"], "exclusion_rules"),
+        eligible_record_count=raw["eligible_record_count"],
+        inspected_record_count=raw["inspected_record_count"],
+        uninspectable_record_count=raw["uninspectable_record_count"],
+        coverage_ratio=_decimal(raw["coverage_ratio"], "coverage_ratio"),
+        missing_coverage_reasons=_strings(
+            raw["missing_coverage_reasons"],
+            "missing_coverage_reasons",
+        ),
+        dimensions=tuple(
+            _leakage_dimension_from_dict(item)
+            for item in raw["dimensions"]
+        ),
+        qualification_status=raw["qualification_status"],
+        registry_created_at=_datetime(
+            raw["registry_created_at"], "registry_created_at"
+        ),
+        dataset_id=raw["dataset_id"],
     )
 
 
@@ -3238,6 +3808,7 @@ DATASET_CONTRACT_TYPES = (
     ExpectedWarning,
     LinkedGovernanceReference,
     AnnotationRecord,
+    AdjudicatedFieldResolution,
     AdjudicationRecord,
     AgreementMetric,
     GoldAnnotation,
@@ -3320,9 +3891,28 @@ def load_split_policy(path: Path) -> DatasetSplitPolicy:
 def load_split_assignments(path: Path) -> Tuple[DatasetSplitAssignment, ...]:
     data = _load_json(path, "split assignments")
     _no_absolute_local_path(data)
-    if not isinstance(data, Mapping) or not set(data).issubset(
-        {"schema_version", "assignments", "balance_report"}
-    ) or not {"schema_version", "assignments"}.issubset(data):
+    legacy_fields = {"schema_version", "assignments", "balance_report"}
+    evidence_bound_fields = {
+        "schema_version",
+        "dataset_id",
+        "dataset_version",
+        "policy_version",
+        "field_registry_version",
+        "algorithm_version",
+        "generated_at",
+        "target_record_ids",
+        "assignment_set_sha256",
+        "assignments",
+        "balance_report",
+    }
+    if (
+        not isinstance(data, Mapping)
+        or (
+            not set(data).issubset(legacy_fields)
+            and set(data) != evidence_bound_fields
+        )
+        or not {"schema_version", "assignments"}.issubset(data)
+    ):
         raise ContractValidationError(
             "split assignments have invalid top-level fields"
         )
@@ -3335,6 +3925,10 @@ def load_split_assignments(path: Path) -> Tuple[DatasetSplitAssignment, ...]:
     )
     _unique([item.record_id for item in assignments], "split assignment record IDs")
     return assignments
+
+
+def load_leakage_audit(path: Path) -> LeakageAuditResult:
+    return leakage_audit_from_dict(_load_json(path, "leakage audit"))
 
 
 def load_preregistration_snapshot(path: Path) -> PreregistrationSnapshot:
