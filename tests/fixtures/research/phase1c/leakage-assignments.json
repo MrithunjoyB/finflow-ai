@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0.0",
+  "assignments": [
+    {
+      "record_id": "phase1c-leakage-001",
+      "assigned_split": "fixture_a",
+      "group_ids": [
+        "entity:leakage-entity",
+        "template:leakage-template",
+        "source:leakage-source-family",
+        "underlying:leakage-underlying",
+        "generator:leakage-generator",
+        "translation:leakage-translation",
+        "period:leakage-entity:2026-Q1"
+      ],
+      "assignment_reason": "intentional cross-boundary fixture for leakage audit",
+      "policy_version": "1.0.0",
+      "seed": 1729,
+      "assignment_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "protected_holdout": false,
+      "amendment_id": null
+    },
+    {
+      "record_id": "phase1c-leakage-002",
+      "assigned_split": "fixture_b",
+      "group_ids": [
+        "entity:leakage-entity",
+        "template:leakage-template",
+        "source:leakage-source-family",
+        "underlying:leakage-underlying",
+        "generator:leakage-generator",
+        "translation:leakage-translation",
+        "period:leakage-entity:2026-Q1"
+      ],
+      "assignment_reason": "intentional cross-boundary fixture for leakage audit",
+      "policy_version": "1.0.0",
+      "seed": 1729,
+      "assignment_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "protected_holdout": true,
+      "amendment_id": null
+    }
+  ]
+}

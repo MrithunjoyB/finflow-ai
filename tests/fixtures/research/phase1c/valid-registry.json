@@ -1,0 +1,215 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_name": "FinFlow Phase 1C governance validation fixtures",
+  "dataset_version": "1.0.0",
+  "status": "development",
+  "lifecycle_classes": [
+    "engineering_fixture",
+    "annotation_calibration"
+  ],
+  "created_at": "2026-07-26T00:00:00+00:00",
+  "intended_uses": [
+    "validate governance contracts",
+    "rehearse annotation calibration controls"
+  ],
+  "prohibited_uses": [
+    "pilot or main-study evidence",
+    "comparative research results",
+    "production financial decisions"
+  ],
+  "maintainer_role": "FinFlow research data steward",
+  "annotation_process": "Calibration may single-annotate limited instructional fields; frozen pilot and main records require two blind independent annotations for material fields.",
+  "adjudication_process": "Material disagreements are preserved, reviewed by an independent adjudicator, resolved with rationale, and quality checked before freeze.",
+  "retention_policy": "Retain synthetic fixture metadata with the source repository; no real private document is present.",
+  "access_restrictions": [
+    "testing and annotation-process development only"
+  ],
+  "redistribution_restrictions": [
+    "public-source permission applies only to the safe metadata fixture, not an acquired financial document"
+  ],
+  "limitations": [
+    "two tiny synthetic governance examples cannot establish real-world coverage",
+    "automated privacy screening is incomplete"
+  ],
+  "known_biases": [
+    "fixture language and values were authored for contract coverage"
+  ],
+  "unresolved_fields": [
+    "actual pilot sources",
+    "human agreement on acquired records",
+    "main-study split proportions"
+  ],
+  "version_history": [
+    "1.0.0: initial Phase 1C engineering and calibration fixtures"
+  ],
+  "records": [
+    {
+      "candidate_id": "phase1c-public-calibration-001",
+      "lifecycle_class": "annotation_calibration",
+      "origin_lifecycle_class": "annotation_calibration",
+      "proposed_stratum": "revenue_performance",
+      "source_provenance": {
+        "source_id": "source-public-fixture-001",
+        "source_type": "public_licensed_fixture",
+        "source_title": "Fictional public-source governance example",
+        "source_organisation": "FinFlow fixture registry",
+        "source_reference": "https://example.invalid/finflow-fixture-001",
+        "acquisition_date": "2026-07-26",
+        "source_version": "1",
+        "licence_identifier": "CC-BY-4.0",
+        "licence_reference": "https://creativecommons.org/licenses/by/4.0/",
+        "ownership_status": "public_rightsholder",
+        "provenance_notes": "Safe metadata fixture representing a reviewed public source; no source document was acquired.",
+        "source_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "reviewer_id": "source-reviewer-fixture",
+        "reviewed_at": "2026-07-26T00:00:00+00:00",
+        "project_generated_synthetic": false,
+        "source_family_id": "public-fixture-family-001",
+        "permission_to_analyse": true,
+        "permission_to_redistribute": true,
+        "permission_to_publish_annotations": true,
+        "derivative_work_status": "permitted with attribution for this safe metadata fixture",
+        "citation_requirement": "retain source title and licence identifier"
+      },
+      "consent_record": {
+        "consent_required": false,
+        "consent_status": "not_required",
+        "consent_scope": "public-source fixture; consent not applicable",
+        "consent_authority": "licence review",
+        "permitted_research_uses": [
+          "governance calibration"
+        ],
+        "prohibited_uses": [
+          "misrepresentation as a real benchmark document"
+        ],
+        "expiration_date": null,
+        "evidence_reference": null,
+        "reviewer_id": "consent-reviewer-fixture",
+        "reviewed_at": "2026-07-26T00:00:00+00:00"
+      },
+      "privacy_review": {
+        "data_classification": "public",
+        "pii_presence": "none",
+        "sensitive_financial_information_presence": "none",
+        "redaction_required": false,
+        "redaction_status": "not_required",
+        "provider_processing_permission": false,
+        "retention_policy": "retain safe public metadata fixture only",
+        "deletion_deadline": null,
+        "reviewer_id": "privacy-reviewer-fixture",
+        "decision": "approved",
+        "rationale": "No real document or identifier is present; provider processing remains disabled.",
+        "reviewed_at": "2026-07-26T00:00:00+00:00",
+        "screening_flags": [],
+        "human_review_completed": true
+      },
+      "document_fingerprint": "1111111111111111111111111111111111111111111111111111111111111111",
+      "normalised_text_fingerprint": "7e9236a0f9a8d8f63f1d8e4fa27a8fcaba67022d194c754c0d056e5605ae932f",
+      "entity_group_id": "entity-public-fixture-001",
+      "template_family_id": "template-public-fixture-001",
+      "underlying_record_id": "underlying-public-fixture-001",
+      "generator_family_id": null,
+      "translation_group_id": null,
+      "reporting_period": "2026-Q1",
+      "language": "en",
+      "media_type": "text/plain",
+      "screening_text": "Public example quarterly revenue was USD 100 and cost was USD 60.",
+      "eligibility_status": "eligible",
+      "exclusion_reasons": [],
+      "acquisition_status": "acquired",
+      "annotation_status": "unassigned",
+      "adjudication_status": "not_required",
+      "split_eligibility": true,
+      "workflow_state": "eligible",
+      "workflow_history": [
+        "candidate",
+        "privacy_reviewed",
+        "eligible"
+      ]
+    },
+    {
+      "candidate_id": "phase1c-synthetic-engineering-001",
+      "lifecycle_class": "engineering_fixture",
+      "origin_lifecycle_class": "engineering_fixture",
+      "proposed_stratum": "invoice_payables",
+      "source_provenance": {
+        "source_id": "source-synthetic-fixture-001",
+        "source_type": "project_generated_synthetic",
+        "source_title": "Fictional invoice governance fixture",
+        "source_organisation": "FinFlow project",
+        "source_reference": "source:phase1c-synthetic-001",
+        "acquisition_date": "2026-07-26",
+        "source_version": "1",
+        "licence_identifier": null,
+        "licence_reference": null,
+        "ownership_status": "project_generated",
+        "provenance_notes": "Small project-authored synthetic record for governance tests only.",
+        "source_fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "reviewer_id": "source-reviewer-fixture",
+        "reviewed_at": "2026-07-26T00:00:00+00:00",
+        "project_generated_synthetic": true,
+        "source_family_id": "synthetic-fixture-family-001",
+        "permission_to_analyse": true,
+        "permission_to_redistribute": true,
+        "permission_to_publish_annotations": true,
+        "derivative_work_status": "project-generated fixture use only",
+        "citation_requirement": "label as a FinFlow engineering fixture"
+      },
+      "consent_record": {
+        "consent_required": false,
+        "consent_status": "not_required",
+        "consent_scope": "project-generated synthetic fixture",
+        "consent_authority": "FinFlow project",
+        "permitted_research_uses": [
+          "engineering validation"
+        ],
+        "prohibited_uses": [
+          "pilot or main-study evidence"
+        ],
+        "expiration_date": null,
+        "evidence_reference": null,
+        "reviewer_id": "consent-reviewer-fixture",
+        "reviewed_at": "2026-07-26T00:00:00+00:00"
+      },
+      "privacy_review": {
+        "data_classification": "synthetic",
+        "pii_presence": "none",
+        "sensitive_financial_information_presence": "none",
+        "redaction_required": false,
+        "redaction_status": "not_required",
+        "provider_processing_permission": false,
+        "retention_policy": "retain project-generated fixture with tests",
+        "deletion_deadline": null,
+        "reviewer_id": "privacy-reviewer-fixture",
+        "decision": "approved",
+        "rationale": "Project-generated fictional values contain no real subject data.",
+        "reviewed_at": "2026-07-26T00:00:00+00:00",
+        "screening_flags": [],
+        "human_review_completed": false
+      },
+      "document_fingerprint": "2222222222222222222222222222222222222222222222222222222222222222",
+      "normalised_text_fingerprint": "e0353f092c75c2d62cd3f39fb369c2a7b69721f5f89a5e006da3a993fa0a7298",
+      "entity_group_id": "entity-synthetic-fixture-001",
+      "template_family_id": "template-synthetic-fixture-001",
+      "underlying_record_id": "underlying-synthetic-fixture-001",
+      "generator_family_id": "hand-authored-phase1c-family-001",
+      "translation_group_id": null,
+      "reporting_period": null,
+      "language": "en",
+      "media_type": "text/plain",
+      "screening_text": "Fictional calibration invoice total is EUR 42.50 and payment is pending.",
+      "eligibility_status": "eligible",
+      "exclusion_reasons": [],
+      "acquisition_status": "acquired",
+      "annotation_status": "unassigned",
+      "adjudication_status": "not_required",
+      "split_eligibility": true,
+      "workflow_state": "eligible",
+      "workflow_history": [
+        "candidate",
+        "privacy_reviewed",
+        "eligible"
+      ]
+    }
+  ]
+}

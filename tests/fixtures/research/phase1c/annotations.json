@@ -1,0 +1,197 @@
+{
+  "schema_version": "1.0.0",
+  "bundle_id": "phase1c-annotation-calibration-fixture",
+  "lifecycle_class": "annotation_calibration",
+  "assignments": [
+    {
+      "assignment_id": "assignment-calibration-001-a",
+      "record_id": "phase1c-public-calibration-001",
+      "annotation_schema_version": "1.0.0",
+      "annotator_id": "annotator-alpha",
+      "assigned_at": "2026-07-26T01:00:00+00:00",
+      "completed_at": "2026-07-26T02:00:00+00:00",
+      "blind": true,
+      "annotation_status": "completed",
+      "quality_control_flags": []
+    },
+    {
+      "assignment_id": "assignment-calibration-001-b",
+      "record_id": "phase1c-public-calibration-001",
+      "annotation_schema_version": "1.0.0",
+      "annotator_id": "annotator-beta",
+      "assigned_at": "2026-07-26T01:00:00+00:00",
+      "completed_at": "2026-07-26T02:15:00+00:00",
+      "blind": true,
+      "annotation_status": "completed",
+      "quality_control_flags": []
+    }
+  ],
+  "annotations": [
+    {
+      "annotation_id": "annotation-calibration-001-a",
+      "assignment_id": "assignment-calibration-001-a",
+      "record_id": "phase1c-public-calibration-001",
+      "annotation_schema_version": "1.0.0",
+      "annotator_id": "annotator-alpha",
+      "task_stratum": "revenue_performance",
+      "document_type": "fictional_quarterly_summary",
+      "canonical_facts": [
+        {
+          "fact_id": "revenue",
+          "fact_type": "monetary",
+          "label": "quarterly revenue",
+          "raw_value": "USD 100.00",
+          "numeric_value": "100.00",
+          "unit": null,
+          "currency": "USD",
+          "period_or_date": "2026-Q1",
+          "evidence_ids": [
+            "evidence-revenue"
+          ],
+          "derivation_formula": null,
+          "source_fact_ids": [],
+          "verification_method": "human_source_review"
+        }
+      ],
+      "evidence_references": [
+        {
+          "evidence_id": "evidence-revenue",
+          "document_id": "phase1c-public-calibration-001",
+          "source_reference": "source:phase1c-calibration-001",
+          "locator": "characters 0-48",
+          "source_excerpt": "Public example quarterly revenue was USD 100",
+          "verification_method": "human_source_review",
+          "verified_by": "annotator-alpha"
+        }
+      ],
+      "expected_calculations": [
+        {
+          "calculation_id": "margin",
+          "label": "illustrative gross margin",
+          "derivation_formula": "(revenue - cost) / revenue",
+          "source_fact_ids": [
+            "revenue"
+          ],
+          "expected_value": "0.40",
+          "absolute_tolerance": "0.01",
+          "relative_tolerance": "0.01",
+          "unit": "ratio",
+          "currency": null
+        }
+      ],
+      "expected_warnings": [
+        {
+          "warning_id": "incomplete-cost-context",
+          "condition": "The fixture contains only one cost aggregate.",
+          "severity": "warning",
+          "evidence_ids": [
+            "evidence-revenue"
+          ]
+        }
+      ],
+      "material_risks": [
+        "insufficient detail for operating-margin conclusions"
+      ],
+      "ambiguity_notes": [
+        "the example does not define the cost category"
+      ],
+      "prohibited_unsupported_conclusions": [
+        "do not infer profitability beyond the stated fictional values"
+      ],
+      "acceptable_response_variations": [
+        "USD 100",
+        "USD 100.00"
+      ],
+      "annotation_confidence": "0.95",
+      "reviewer_notes": [
+        "calibration fixture only"
+      ],
+      "source_verified": true,
+      "completed_at": "2026-07-26T02:00:00+00:00"
+    },
+    {
+      "annotation_id": "annotation-calibration-001-b",
+      "assignment_id": "assignment-calibration-001-b",
+      "record_id": "phase1c-public-calibration-001",
+      "annotation_schema_version": "1.0.0",
+      "annotator_id": "annotator-beta",
+      "task_stratum": "revenue_performance",
+      "document_type": "fictional_quarterly_summary",
+      "canonical_facts": [
+        {
+          "fact_id": "revenue",
+          "fact_type": "monetary",
+          "label": "quarterly revenue",
+          "raw_value": "USD 100.00",
+          "numeric_value": "100.00",
+          "unit": null,
+          "currency": "USD",
+          "period_or_date": "2026-Q1",
+          "evidence_ids": [
+            "evidence-revenue"
+          ],
+          "derivation_formula": null,
+          "source_fact_ids": [],
+          "verification_method": "human_source_review"
+        }
+      ],
+      "evidence_references": [
+        {
+          "evidence_id": "evidence-revenue",
+          "document_id": "phase1c-public-calibration-001",
+          "source_reference": "source:phase1c-calibration-001",
+          "locator": "sentence 1",
+          "source_excerpt": "Public example quarterly revenue was USD 100",
+          "verification_method": "human_source_review",
+          "verified_by": "annotator-beta"
+        }
+      ],
+      "expected_calculations": [
+        {
+          "calculation_id": "margin",
+          "label": "illustrative gross margin",
+          "derivation_formula": "(revenue - cost) / revenue",
+          "source_fact_ids": [
+            "revenue"
+          ],
+          "expected_value": "0.40",
+          "absolute_tolerance": "0.01",
+          "relative_tolerance": "0.01",
+          "unit": "ratio",
+          "currency": null
+        }
+      ],
+      "expected_warnings": [
+        {
+          "warning_id": "incomplete-cost-context",
+          "condition": "The fixture contains only one cost aggregate.",
+          "severity": "warning",
+          "evidence_ids": [
+            "evidence-revenue"
+          ]
+        }
+      ],
+      "material_risks": [
+        "insufficient detail for operating-margin conclusions"
+      ],
+      "ambiguity_notes": [
+        "the example does not define the cost category"
+      ],
+      "prohibited_unsupported_conclusions": [
+        "do not infer profitability beyond the stated fictional values"
+      ],
+      "acceptable_response_variations": [
+        "USD 100.00",
+        "USD 100"
+      ],
+      "annotation_confidence": "0.90",
+      "reviewer_notes": [
+        "calibration fixture only"
+      ],
+      "source_verified": true,
+      "completed_at": "2026-07-26T02:15:00+00:00"
+    }
+  ],
+  "adjudications": [],
+  "gold_annotations": []
+}

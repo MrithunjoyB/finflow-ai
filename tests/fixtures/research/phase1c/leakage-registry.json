@@ -1,0 +1,209 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_name": "FinFlow Phase 1C leakage fixtures",
+  "dataset_version": "1.0.0",
+  "status": "development",
+  "lifecycle_classes": [
+    "engineering_fixture"
+  ],
+  "created_at": "2026-07-26T00:00:00+00:00",
+  "intended_uses": [
+    "validate duplicate and group-leakage detection"
+  ],
+  "prohibited_uses": [
+    "pilot or main-study evidence",
+    "research result claims"
+  ],
+  "maintainer_role": "FinFlow research data steward",
+  "annotation_process": "No human benchmark annotation; engineering fixture only.",
+  "adjudication_process": "Not applicable to this duplicate-audit fixture.",
+  "retention_policy": "Retain synthetic metadata with tests.",
+  "access_restrictions": [
+    "engineering validation only"
+  ],
+  "redistribution_restrictions": [
+    "must remain labelled as synthetic fixtures"
+  ],
+  "limitations": [
+    "constructed examples cover selected leakage paths only"
+  ],
+  "known_biases": [
+    "deliberately duplicated content"
+  ],
+  "unresolved_fields": [
+    "real-candidate leakage behaviour"
+  ],
+  "version_history": [
+    "1.0.0: exact and normalised duplicate pair"
+  ],
+  "records": [
+    {
+      "candidate_id": "phase1c-leakage-001",
+      "lifecycle_class": "engineering_fixture",
+      "origin_lifecycle_class": "engineering_fixture",
+      "proposed_stratum": "revenue_performance",
+      "source_provenance": {
+        "source_id": "source-leakage-001",
+        "source_type": "project_generated_synthetic",
+        "source_title": "Leakage fixture A",
+        "source_organisation": "FinFlow project",
+        "source_reference": "source:phase1c-leakage-001",
+        "acquisition_date": "2026-07-26",
+        "source_version": "1",
+        "licence_identifier": null,
+        "licence_reference": null,
+        "ownership_status": "project_generated",
+        "provenance_notes": "Deliberately duplicated safe synthetic metadata.",
+        "source_fingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "reviewer_id": "source-reviewer-fixture",
+        "reviewed_at": "2026-07-26T00:00:00+00:00",
+        "project_generated_synthetic": true,
+        "source_family_id": "leakage-source-family",
+        "permission_to_analyse": true,
+        "permission_to_redistribute": true,
+        "permission_to_publish_annotations": true,
+        "derivative_work_status": "engineering fixture only",
+        "citation_requirement": "label as synthetic"
+      },
+      "consent_record": {
+        "consent_required": false,
+        "consent_status": "not_required",
+        "consent_scope": "project-generated synthetic fixture",
+        "consent_authority": "FinFlow project",
+        "permitted_research_uses": [
+          "engineering validation"
+        ],
+        "prohibited_uses": [
+          "evaluation evidence"
+        ],
+        "expiration_date": null,
+        "evidence_reference": null,
+        "reviewer_id": "consent-reviewer-fixture",
+        "reviewed_at": "2026-07-26T00:00:00+00:00"
+      },
+      "privacy_review": {
+        "data_classification": "synthetic",
+        "pii_presence": "none",
+        "sensitive_financial_information_presence": "none",
+        "redaction_required": false,
+        "redaction_status": "not_required",
+        "provider_processing_permission": false,
+        "retention_policy": "retain with tests",
+        "deletion_deadline": null,
+        "reviewer_id": "privacy-reviewer-fixture",
+        "decision": "approved",
+        "rationale": "No real data is present.",
+        "reviewed_at": "2026-07-26T00:00:00+00:00",
+        "screening_flags": [],
+        "human_review_completed": false
+      },
+      "document_fingerprint": "3333333333333333333333333333333333333333333333333333333333333333",
+      "normalised_text_fingerprint": "3b0f05c9023f939d190834f4b6e0b09de70361a2d157793a05b306051b4c33c9",
+      "entity_group_id": "leakage-entity",
+      "template_family_id": "leakage-template",
+      "underlying_record_id": "leakage-underlying",
+      "generator_family_id": "leakage-generator",
+      "translation_group_id": "leakage-translation",
+      "reporting_period": "2026-Q1",
+      "language": "en",
+      "media_type": "text/plain",
+      "screening_text": "Exact duplicate fixture text for leakage audit.",
+      "eligibility_status": "eligible",
+      "exclusion_reasons": [],
+      "acquisition_status": "acquired",
+      "annotation_status": "unassigned",
+      "adjudication_status": "not_required",
+      "split_eligibility": true,
+      "workflow_state": "eligible",
+      "workflow_history": [
+        "candidate",
+        "privacy_reviewed",
+        "eligible"
+      ]
+    },
+    {
+      "candidate_id": "phase1c-leakage-002",
+      "lifecycle_class": "engineering_fixture",
+      "origin_lifecycle_class": "engineering_fixture",
+      "proposed_stratum": "revenue_performance",
+      "source_provenance": {
+        "source_id": "source-leakage-002",
+        "source_type": "project_generated_synthetic",
+        "source_title": "Leakage fixture B",
+        "source_organisation": "FinFlow project",
+        "source_reference": "source:phase1c-leakage-002",
+        "acquisition_date": "2026-07-26",
+        "source_version": "1",
+        "licence_identifier": null,
+        "licence_reference": null,
+        "ownership_status": "project_generated",
+        "provenance_notes": "Reformatted version of the same safe synthetic record.",
+        "source_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "reviewer_id": "source-reviewer-fixture",
+        "reviewed_at": "2026-07-26T00:00:00+00:00",
+        "project_generated_synthetic": true,
+        "source_family_id": "leakage-source-family",
+        "permission_to_analyse": true,
+        "permission_to_redistribute": true,
+        "permission_to_publish_annotations": true,
+        "derivative_work_status": "engineering fixture only",
+        "citation_requirement": "label as synthetic"
+      },
+      "consent_record": {
+        "consent_required": false,
+        "consent_status": "not_required",
+        "consent_scope": "project-generated synthetic fixture",
+        "consent_authority": "FinFlow project",
+        "permitted_research_uses": [
+          "engineering validation"
+        ],
+        "prohibited_uses": [
+          "evaluation evidence"
+        ],
+        "expiration_date": null,
+        "evidence_reference": null,
+        "reviewer_id": "consent-reviewer-fixture",
+        "reviewed_at": "2026-07-26T00:00:00+00:00"
+      },
+      "privacy_review": {
+        "data_classification": "synthetic",
+        "pii_presence": "none",
+        "sensitive_financial_information_presence": "none",
+        "redaction_required": false,
+        "redaction_status": "not_required",
+        "provider_processing_permission": false,
+        "retention_policy": "retain with tests",
+        "deletion_deadline": null,
+        "reviewer_id": "privacy-reviewer-fixture",
+        "decision": "approved",
+        "rationale": "No real data is present.",
+        "reviewed_at": "2026-07-26T00:00:00+00:00",
+        "screening_flags": [],
+        "human_review_completed": false
+      },
+      "document_fingerprint": "3333333333333333333333333333333333333333333333333333333333333333",
+      "normalised_text_fingerprint": "3b0f05c9023f939d190834f4b6e0b09de70361a2d157793a05b306051b4c33c9",
+      "entity_group_id": "leakage-entity",
+      "template_family_id": "leakage-template",
+      "underlying_record_id": "leakage-underlying",
+      "generator_family_id": "leakage-generator",
+      "translation_group_id": "leakage-translation",
+      "reporting_period": "2026-Q1",
+      "language": "en",
+      "media_type": "text/plain",
+      "screening_text": " exact   duplicate fixture text for leakage audit! ",
+      "eligibility_status": "eligible",
+      "exclusion_reasons": [],
+      "acquisition_status": "acquired",
+      "annotation_status": "unassigned",
+      "adjudication_status": "not_required",
+      "split_eligibility": true,
+      "workflow_state": "eligible",
+      "workflow_history": [
+        "candidate",
+        "privacy_reviewed",
+        "eligible"
+      ]
+    }
+  ]
+}

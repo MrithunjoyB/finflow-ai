@@ -1,0 +1,47 @@
+{
+  "policy_version": "1.0.0",
+  "allowed_lifecycle_classes": [
+    "engineering_fixture",
+    "annotation_calibration"
+  ],
+  "split_allocations": [
+    {
+      "split_label": "fixture_a",
+      "proportion": "0.5",
+      "fixed_count": null,
+      "protected_holdout": false,
+      "final_evaluation": false
+    },
+    {
+      "split_label": "fixture_b",
+      "proportion": "0.5",
+      "fixed_count": null,
+      "protected_holdout": false,
+      "final_evaluation": false
+    }
+  ],
+  "balancing_fields": [
+    "stratum",
+    "media_type",
+    "source_type",
+    "data_classification",
+    "entity_group",
+    "template_family"
+  ],
+  "grouping_fields": [
+    "entity_group_id",
+    "template_family_id",
+    "source_family_id",
+    "underlying_record_id",
+    "generator_family_id",
+    "translation_group_id"
+  ],
+  "random_seed": 1729,
+  "deterministic_algorithm_version": "1.0.0",
+  "protected_holdout_rules": [
+    "Fixture partitions are never final evaluation."
+  ],
+  "leakage_threshold": "0.80",
+  "amendment_process": "Create a new policy version and rationale before changing an assignment.",
+  "amendment_id": null
+}

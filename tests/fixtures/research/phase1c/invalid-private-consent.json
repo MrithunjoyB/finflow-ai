@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_name": "FinFlow invalid private-consent fixture",
+  "dataset_version": "1.0.0",
+  "status": "development",
+  "lifecycle_classes": [
+    "annotation_calibration"
+  ],
+  "created_at": "2026-07-26T00:00:00+00:00",
+  "intended_uses": [
+    "prove that missing consent blocks eligibility"
+  ],
+  "prohibited_uses": [
+    "all uses except expected-failure contract testing"
+  ],
+  "maintainer_role": "FinFlow research data steward",
+  "annotation_process": "Not applicable; record must fail before annotation.",
+  "adjudication_process": "Not applicable.",
+  "retention_policy": "Retain fictional metadata fixture with tests.",
+  "access_restrictions": [
+    "expected-failure testing only"
+  ],
+  "redistribution_restrictions": [
+    "contains no source document"
+  ],
+  "limitations": [
+    "invalid by design"
+  ],
+  "known_biases": [
+    "constructed expected-failure case"
+  ],
+  "unresolved_fields": [
+    "consent"
+  ],
+  "version_history": [
+    "1.0.0: missing-consent rejection fixture"
+  ],
+  "records": [
+    {
+      "candidate_id": "phase1c-invalid-private-consent",
+      "lifecycle_class": "annotation_calibration",
+      "origin_lifecycle_class": "annotation_calibration",
+      "proposed_stratum": "cashflow_liquidity",
+      "source_provenance": {
+        "source_id": "source-invalid-private-fixture",
+        "source_type": "fictional_private_metadata_placeholder",
+        "source_title": "No document: private-consent rejection metadata",
+        "source_organisation": "Fictional fixture authority",
+        "source_reference": "consent-metadata:missing-by-design",
+        "acquisition_date": "2026-07-26",
+        "source_version": "1",
+        "licence_identifier": "fictional-permission-basis",
+        "licence_reference": "permission-metadata:fixture-only",
+        "ownership_status": "private_authorised",
+        "provenance_notes": "No private or financial document exists; metadata is constructed to fail consent validation.",
+        "source_fingerprint": "abababababababababababababababababababababababababababababababab",
+        "reviewer_id": "source-reviewer-fixture",
+        "reviewed_at": "2026-07-26T00:00:00+00:00",
+        "project_generated_synthetic": false,
+        "source_family_id": "invalid-private-family",
+        "permission_to_analyse": true,
+        "permission_to_redistribute": false,
+        "permission_to_publish_annotations": false,
+        "derivative_work_status": "not permitted",
+        "citation_requirement": "not applicable to expected-failure fixture"
+      },
+      "consent_record": {
+        "consent_required": true,
+        "consent_status": "pending",
+        "consent_scope": "not granted",
+        "consent_authority": "fictional authority",
+        "permitted_research_uses": [],
+        "prohibited_uses": [
+          "analysis",
+          "redistribution",
+          "annotation publication"
+        ],
+        "expiration_date": null,
+        "evidence_reference": null,
+        "reviewer_id": "consent-reviewer-fixture",
+        "reviewed_at": "2026-07-26T00:00:00+00:00"
+      },
+      "privacy_review": {
+        "data_classification": "private_consented",
+        "pii_presence": "unknown",
+        "sensitive_financial_information_presence": "unknown",
+        "redaction_required": false,
+        "redaction_status": "not_required",
+        "provider_processing_permission": false,
+        "retention_policy": "no source document acquired",
+        "deletion_deadline": null,
+        "reviewer_id": "privacy-reviewer-fixture",
+        "decision": "approved",
+        "rationale": "Metadata-only test approval cannot substitute for missing consent.",
+        "reviewed_at": "2026-07-26T00:00:00+00:00",
+        "screening_flags": [],
+        "human_review_completed": true
+      },
+      "document_fingerprint": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "normalised_text_fingerprint": "efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef",
+      "entity_group_id": "invalid-private-entity",
+      "template_family_id": "invalid-private-template",
+      "underlying_record_id": "invalid-private-underlying",
+      "generator_family_id": null,
+      "translation_group_id": null,
+      "reporting_period": null,
+      "language": "en",
+      "media_type": "metadata/fixture",
+      "screening_text": null,
+      "eligibility_status": "eligible",
+      "exclusion_reasons": [],
+      "acquisition_status": "acquired",
+      "annotation_status": "unassigned",
+      "adjudication_status": "not_required",
+      "split_eligibility": true,
+      "workflow_state": "eligible",
+      "workflow_history": [
+        "candidate",
+        "privacy_reviewed",
+        "eligible"
+      ]
+    }
+  ]
+}
