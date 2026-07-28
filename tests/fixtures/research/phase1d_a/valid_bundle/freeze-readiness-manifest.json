@@ -77,11 +77,11 @@
       "sha256": "cabc322df61cfb80e616b6aeae674f6c0d0e0447bfb8933c48837899afae5fc2"
     }
   },
-  "code_commit_sha": "229c70727a15446577403147ea97cbe699d8eda9",
+  "code_commit_sha": "005f74a01ba38eadc54897cc99c6333f698e8e84",
   "engineering_test_only": true,
   "evaluation_timestamp": "2026-07-26T12:00:00+00:00",
   "execution_mode": "local_only",
-  "load_bearing_source_sha256": "272397f48a749ae4a4cadf933e9f89a9231d7a96b4fde6932c7bd7f2c54bc288",
+  "load_bearing_source_sha256": "3140b333ca04c03c513e34ecf89e69d5b2422e1b5862da4b2df80b9a4ecc3525",
   "preregistration_status": "preregistration_candidate",
   "protocol_status": "draft_pre_registration",
   "protocol_version": "0.1.0",
