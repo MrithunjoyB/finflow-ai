@@ -14,6 +14,7 @@ from finflow_core.contracts import ContractValidationError
 from finflow_core.dataset_contracts import (
     AgreementMetric,
     DatasetSplitAssignment,
+    DatasetSplitPolicy,
     GovernanceRegistry,
     LifecycleClass,
     SUPPORTED_BALANCING_FIELDS,
@@ -61,6 +62,38 @@ AMENDMENT_NEW_VERSIONS = {
     "freeze_manifest": "2.0.0",
     "readiness_report": "2.0.0",
 }
+PHASE1D_A2_AMENDMENT_PREVIOUS_VERSIONS = {
+    **AMENDMENT_NEW_VERSIONS,
+    "processing_rights": "absent",
+    "prior_verified_state": "self_asserted_assignment_only",
+    "protocol_semantics": "raw_mapping_version_only",
+}
+PHASE1D_A2_AMENDMENT_NEW_VERSIONS = {
+    **{
+        key: value
+        for key, value in AMENDMENT_NEW_VERSIONS.items()
+        if key not in ("split_policy", "freeze_manifest", "readiness_report")
+    },
+    "split_policy": "3.0.0-benchmark_and_3.0.1-simulation",
+    "freeze_manifest": "3.0.0",
+    "readiness_report": "3.0.0",
+    "processing_rights": "1.0.0",
+    "prior_verified_state": "1.0.0",
+    "protocol_semantics": "0.1.0-pinned",
+}
+EXECUTION_MODES = ("local_only", "provider_backed")
+SPLIT_SEMANTIC_CONTRACT_VERSION = "1.0.0"
+SUPPORTED_SPLIT_POLICY_SEMANTICS = {
+    # Filled from the complete typed policy, field registry, and executable
+    # allocation contract. These values are intentionally version/profile
+    # pins rather than caller-supplied digests.
+    ("3.0.0", "benchmark_freeze"): (
+        "a25a6572cd58c00b5505271651a0bcacd59cb0ad17a63ad3c2c0fb408dc79e05"
+    ),
+    ("3.0.1", "synthetic_simulation"): (
+        "0c522fb922ddfd1d9573d3276639f5f62854712ebba87a2c7daf6fa1b1a4e258"
+    ),
+}
 
 
 def canonical_bytes(value: Any) -> bytes:
@@ -74,6 +107,89 @@ def canonical_bytes(value: Any) -> bytes:
 
 def canonical_sha256(value: Any) -> str:
     return hashlib.sha256(canonical_bytes(value)).hexdigest()
+
+
+def split_policy_semantic_sha256(
+    policy: DatasetSplitPolicy,
+    field_registry: "SplitFieldRegistry",
+    *,
+    target_mode: str,
+) -> str:
+    """Hash every executable split input plus fixed algorithm semantics."""
+    policy_semantics = dataset_contract_to_dict(policy)
+    for evidence_field in (
+        "amendment_id",
+        "amendment_reason",
+        "amendment_reviewer_id",
+        "amendment_timestamp",
+        "previous_assignment_sha256",
+        "previous_policy_version",
+        "previous_policy_sha256",
+        "previous_policy_semantic_sha256",
+        "prior_verified_state_sha256",
+        "changed_assignment_record_ids",
+    ):
+        policy_semantics.pop(evidence_field, None)
+    basis = {
+        "semantic_contract_version": SPLIT_SEMANTIC_CONTRACT_VERSION,
+        "target_mode": target_mode,
+        # Amendment-instance evidence is cryptographically bound elsewhere.
+        # This digest pins executable policy meaning and the requirements that
+        # govern amendments, not the identity of one amendment occurrence.
+        "policy": policy_semantics,
+        "field_registry_version": field_registry.registry_version,
+        "field_registry_semantics_sha256": (
+            field_registry.registry_semantics_sha256
+        ),
+        "allocation_contract": {
+            "fixed_count_rule": "sum_must_equal_eligible_record_count",
+            "proportional_rounding": (
+                "floor_each_declared_allocation_except_last;"
+                "assign_exact_remainder_to_last"
+            ),
+            "group_allocation": (
+                "deterministic_group_first_largest_remaining_capacity"
+            ),
+            "balance_tolerance_rule": (
+                "absolute_per_value_deviation_must_not_exceed_tolerance"
+            ),
+            "unknown_field_policy": "reject",
+            "protected_underlying_record_rule": (
+                "resolved_non_placeholder_identity_required"
+            ),
+            "protected_reassignment_rule": (
+                "new_policy_version_and_verified_prior_state_attestation"
+            ),
+            "leakage_grouping_identity": (
+                "all_declared_grouping_fields_including_underlying_record"
+            ),
+        },
+    }
+    return canonical_sha256(basis)
+
+
+def validate_split_policy_semantics(
+    policy: DatasetSplitPolicy,
+    field_registry: "SplitFieldRegistry",
+    *,
+    target_mode: str,
+) -> str:
+    key = (policy.policy_version, target_mode)
+    expected = SUPPORTED_SPLIT_POLICY_SEMANTICS.get(key)
+    if expected is None:
+        raise ContractValidationError(
+            "unsupported split-policy version and target-mode profile"
+        )
+    actual = split_policy_semantic_sha256(
+        policy,
+        field_registry,
+        target_mode=target_mode,
+    )
+    if actual != expected:
+        raise ContractValidationError(
+            "unsupported split-policy semantic identity for declared version"
+        )
+    return actual
 
 
 def parse_json_bytes(payload: bytes, description: str) -> Any:
@@ -749,6 +865,251 @@ def agreement_report_from_dict(data: Any) -> AgreementReport:
 
 
 @dataclass(frozen=True)
+class ProcessingRightsRecord:
+    record_id: str
+    local_analysis_permission: bool
+    external_provider_processing_permission: bool
+    annotation_permission: bool
+    derived_data_publication_permission: bool
+    redistribution_permission: bool
+    source_purpose: str
+    allowed_research_uses: Tuple[str, ...]
+    prohibited_uses: Tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ProcessingRightsArtifact:
+    schema_version: str
+    dataset_id: str
+    dataset_version: str
+    target_use: str
+    execution_mode: str
+    policy_version: str
+    recorded_at: datetime
+    records: Tuple[ProcessingRightsRecord, ...]
+    rights_semantics_sha256: str
+
+
+def processing_rights_from_dict(data: Any) -> ProcessingRightsArtifact:
+    fields = tuple(ProcessingRightsArtifact.__dataclass_fields__)
+    raw = _strict(data, "ProcessingRightsArtifact", fields)
+    _version(
+        raw["schema_version"],
+        "processing rights schema version",
+        "1.0.0",
+    )
+    _version(
+        raw["policy_version"],
+        "processing rights policy version",
+        "1.0.0",
+    )
+    if raw["execution_mode"] not in EXECUTION_MODES:
+        raise ContractValidationError("unsupported execution mode")
+    if not isinstance(raw["records"], list) or not raw["records"]:
+        raise ContractValidationError("processing rights records cannot be empty")
+    records = []
+    for item in raw["records"]:
+        value = _strict(
+            item,
+            "ProcessingRightsRecord",
+            tuple(ProcessingRightsRecord.__dataclass_fields__),
+        )
+        for permission in (
+            "local_analysis_permission",
+            "external_provider_processing_permission",
+            "annotation_permission",
+            "derived_data_publication_permission",
+            "redistribution_permission",
+        ):
+            if not isinstance(value[permission], bool):
+                raise ContractValidationError(
+                    f"{permission} must be a boolean"
+                )
+        allowed_uses = _strings(
+            value["allowed_research_uses"],
+            "allowed_research_uses",
+            allow_empty=True,
+        )
+        prohibited_uses = _strings(
+            value["prohibited_uses"],
+            "prohibited_uses",
+            allow_empty=True,
+        )
+        if (
+            len(allowed_uses) != len(set(allowed_uses))
+            or len(prohibited_uses) != len(set(prohibited_uses))
+        ):
+            raise ContractValidationError(
+                "processing rights uses must be unique"
+            )
+        if set(allowed_uses) & set(prohibited_uses):
+            raise ContractValidationError(
+                "processing rights cannot both allow and prohibit one use"
+            )
+        records.append(
+            ProcessingRightsRecord(
+                record_id=_text(value["record_id"], "record_id"),
+                local_analysis_permission=value[
+                    "local_analysis_permission"
+                ],
+                external_provider_processing_permission=value[
+                    "external_provider_processing_permission"
+                ],
+                annotation_permission=value["annotation_permission"],
+                derived_data_publication_permission=value[
+                    "derived_data_publication_permission"
+                ],
+                redistribution_permission=value[
+                    "redistribution_permission"
+                ],
+                source_purpose=_text(
+                    value["source_purpose"], "source_purpose"
+                ),
+                allowed_research_uses=allowed_uses,
+                prohibited_uses=prohibited_uses,
+            )
+        )
+    identifiers = [item.record_id for item in records]
+    if len(identifiers) != len(set(identifiers)):
+        raise ContractValidationError(
+            "processing rights record IDs must be unique"
+        )
+    stable = {
+        key: raw[key]
+        for key in fields
+        if key != "rights_semantics_sha256"
+    }
+    declared = _sha(
+        raw["rights_semantics_sha256"],
+        "rights_semantics_sha256",
+    )
+    if canonical_sha256(stable) != declared:
+        raise ContractValidationError(
+            "processing rights semantic digest does not match"
+        )
+    return ProcessingRightsArtifact(
+        schema_version=raw["schema_version"],
+        dataset_id=_text(raw["dataset_id"], "dataset_id"),
+        dataset_version=_text(raw["dataset_version"], "dataset_version"),
+        target_use=_text(raw["target_use"], "target_use"),
+        execution_mode=raw["execution_mode"],
+        policy_version=raw["policy_version"],
+        recorded_at=_timestamp(raw["recorded_at"], "recorded_at"),
+        records=tuple(records),
+        rights_semantics_sha256=declared,
+    )
+
+
+@dataclass(frozen=True)
+class PriorVerifiedStateAttestation:
+    attestation_version: str
+    dataset_id: str
+    dataset_version: str
+    target_use: str
+    target_record_ids: Tuple[str, ...]
+    registry_sha256: str
+    registry_semantic_sha256: str
+    split_policy_version: str
+    split_policy_sha256: str
+    split_policy_semantic_sha256: str
+    field_registry_version: str
+    field_registry_sha256: str
+    assignment_set_sha256: str
+    manifest_sha256: str
+    readiness_report_digest: str
+    readiness_decision: str
+    runtime_commit_sha: str
+    runtime_source_sha256: str
+    evaluated_at: datetime
+    attestation_digest: str
+
+
+def prior_verified_state_from_dict(data: Any) -> PriorVerifiedStateAttestation:
+    fields = tuple(PriorVerifiedStateAttestation.__dataclass_fields__)
+    raw = _strict(data, "PriorVerifiedStateAttestation", fields)
+    _version(
+        raw["attestation_version"],
+        "prior verified-state attestation version",
+        "1.0.0",
+    )
+    if raw["readiness_decision"] != "ready":
+        raise ContractValidationError(
+            "prior verified-state decision must be ready"
+        )
+    target_ids = _strings(raw["target_record_ids"], "target_record_ids")
+    if target_ids != tuple(sorted(target_ids)):
+        raise ContractValidationError(
+            "prior verified-state target IDs must be sorted"
+        )
+    for name in (
+        "registry_sha256",
+        "registry_semantic_sha256",
+        "split_policy_sha256",
+        "split_policy_semantic_sha256",
+        "field_registry_sha256",
+        "assignment_set_sha256",
+        "manifest_sha256",
+        "readiness_report_digest",
+        "runtime_source_sha256",
+        "attestation_digest",
+    ):
+        _sha(raw[name], name)
+    commit = raw["runtime_commit_sha"]
+    if (
+        not isinstance(commit, str)
+        or len(commit) != 40
+        or any(character not in "0123456789abcdef" for character in commit)
+    ):
+        raise ContractValidationError(
+            "prior verified-state runtime commit is invalid"
+        )
+    stable = {
+        key: raw[key] for key in fields if key != "attestation_digest"
+    }
+    declared = raw["attestation_digest"]
+    if canonical_sha256(stable) != declared:
+        raise ContractValidationError(
+            "prior verified-state attestation digest does not match"
+        )
+    if declared in {
+        raw["assignment_set_sha256"],
+        raw["manifest_sha256"],
+        raw["readiness_report_digest"],
+    }:
+        raise ContractValidationError(
+            "prior verified-state attestation cannot be circular"
+        )
+    return PriorVerifiedStateAttestation(
+        attestation_version=raw["attestation_version"],
+        dataset_id=_text(raw["dataset_id"], "dataset_id"),
+        dataset_version=_text(raw["dataset_version"], "dataset_version"),
+        target_use=_text(raw["target_use"], "target_use"),
+        target_record_ids=target_ids,
+        registry_sha256=raw["registry_sha256"],
+        registry_semantic_sha256=raw["registry_semantic_sha256"],
+        split_policy_version=_text(
+            raw["split_policy_version"], "split_policy_version"
+        ),
+        split_policy_sha256=raw["split_policy_sha256"],
+        split_policy_semantic_sha256=raw[
+            "split_policy_semantic_sha256"
+        ],
+        field_registry_version=_text(
+            raw["field_registry_version"], "field_registry_version"
+        ),
+        field_registry_sha256=raw["field_registry_sha256"],
+        assignment_set_sha256=raw["assignment_set_sha256"],
+        manifest_sha256=raw["manifest_sha256"],
+        readiness_report_digest=raw["readiness_report_digest"],
+        readiness_decision=raw["readiness_decision"],
+        runtime_commit_sha=commit,
+        runtime_source_sha256=raw["runtime_source_sha256"],
+        evaluated_at=_timestamp(raw["evaluated_at"], "evaluated_at"),
+        attestation_digest=declared,
+    )
+
+
+@dataclass(frozen=True)
 class GovernanceAmendment:
     amendment_id: str
     amendment_version: str
@@ -784,11 +1145,22 @@ def governance_amendment_from_dict(data: Any) -> GovernanceAmendment:
         raise ContractValidationError(
             "governance amendment is semantically empty"
         )
+    supported_versions = {
+        "phase1d-a1-evidence-binding": (
+            AMENDMENT_PREVIOUS_VERSIONS,
+            AMENDMENT_NEW_VERSIONS,
+        ),
+        "phase1d-a2-sealed-evidence-graph": (
+            PHASE1D_A2_AMENDMENT_PREVIOUS_VERSIONS,
+            PHASE1D_A2_AMENDMENT_NEW_VERSIONS,
+        ),
+    }
+    expected_versions = supported_versions.get(raw["amendment_id"])
     if (
-        raw["amendment_id"] != "phase1d-a1-evidence-binding"
+        expected_versions is None
         or raw["status"] != "implemented_pre_acquisition"
-        or previous != AMENDMENT_PREVIOUS_VERSIONS
-        or new != AMENDMENT_NEW_VERSIONS
+        or previous != expected_versions[0]
+        or new != expected_versions[1]
     ):
         raise ContractValidationError(
             "governance amendment versions do not match the supported "
@@ -802,7 +1174,7 @@ def governance_amendment_from_dict(data: Any) -> GovernanceAmendment:
         )
     if raw["real_data_admitted"] or raw["research_results_added"]:
         raise ContractValidationError(
-            "Phase 1D-A.1 cannot admit real data or research results"
+            "Phase 1D-A cannot admit real data or research results"
         )
     return GovernanceAmendment(
         amendment_id=_text(raw["amendment_id"], "amendment_id"),
@@ -894,7 +1266,11 @@ def split_assignment_artifact_from_dict(
     if not isinstance(raw["assignments"], list):
         raise ContractValidationError("assignments must be an array")
     assignments = tuple(
-        split_assignment_from_dict(item) for item in raw["assignments"]
+        split_assignment_from_dict(
+            item,
+            schema_version=raw["schema_version"],
+        )
+        for item in raw["assignments"]
     )
     ids = [item.record_id for item in assignments]
     if len(ids) != len(set(ids)):
@@ -1024,7 +1400,10 @@ def validate_lifecycle_lineage(
         raise ContractValidationError(
             "lifecycle lineage registry version does not match"
         )
-    if lineage.amendment_id != "phase1d-a1-evidence-binding":
+    if lineage.amendment_id not in (
+        "phase1d-a1-evidence-binding",
+        "phase1d-a2-sealed-evidence-graph",
+    ):
         raise ContractValidationError("lifecycle lineage amendment is stale")
     by_record = {item.record_id: item for item in lineage.records}
     if set(by_record) != {item.candidate_id for item in registry.records}:

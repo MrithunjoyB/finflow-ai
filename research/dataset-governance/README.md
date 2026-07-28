@@ -2,7 +2,9 @@
 
 Current evidence-bound governance semantics are version `3.0.0`; the bounded
 correction is recorded in
-`amendments/phase1d-a1-evidence-binding.json`. The transition from Phase 1C
+`amendments/phase1d-a1-evidence-binding.json`; Phase 1D-A.2 sealed-graph
+corrections are recorded in
+`amendments/phase1d-a2-sealed-evidence-graph.json`. The transition from Phase 1C
 remains recorded in `amendments/phase1d-a-governance-hardening.json`. Version `1.0.0` development
 artefacts remain historical evidence but cannot satisfy protected freeze
 readiness.
@@ -32,6 +34,9 @@ Machine-readable policies:
   and retention controls.
 - `licence-policy.json` separates analysis, redistribution, and derived-
   annotation permission.
+- Per-freeze processing-rights artefacts bind source-purpose and local/provider
+  execution permission to an exact target use and record set. The
+  engineering-only valid fixture contains the current schema-`1.0.0` example.
 - `preregistration-candidate.json` (added after policy hashes are calculated)
   remains a candidate until every listed blocker is resolved and an external
   registration is recorded.

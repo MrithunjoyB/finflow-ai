@@ -52,8 +52,11 @@ def test_future_annotation_assignment_cannot_support_readiness(tmp_path: Path):
         bundle / "freeze-readiness-manifest.json"
     )
 
-    assert report.readiness_decision == "not_ready"
-    assert any("future" in reason.lower() for reason in report.blocking_reasons)
+    assert report.readiness_decision == "invalid"
+    assert any(
+        "assignment" in reason.lower()
+        for reason in report.blocking_reasons
+    )
 
 
 def test_future_adjudication_cannot_support_readiness(tmp_path: Path):
@@ -73,9 +76,9 @@ def test_future_adjudication_cannot_support_readiness(tmp_path: Path):
         bundle / "freeze-readiness-manifest.json"
     )
 
-    assert report.readiness_decision == "not_ready"
+    assert report.readiness_decision == "invalid"
     assert any(
-        "adjudication" in reason.lower() and "future" in reason.lower()
+        "adjudication" in reason.lower()
         for reason in report.blocking_reasons
     )
 

@@ -40,3 +40,11 @@ Phase 1D-A.1 refreshes governance references to semantic version `3.0.0` and
 adds the real split-field-registry hash. Protocol `0.1.0`, status
 `draft_pre_registration`, snapshot status `preregistration_candidate`, and the
 absence of result claims remain unchanged.
+
+Phase 1D-A.2 advances the candidate snapshot to `1.2.0` and adds the pinned
+canonical semantic digest for protocol `0.1.0`. Strict validation now requires
+the snapshot and protocol to agree on the research question, H0–H6, V0–V6,
+primary outcomes, comparison regimes, pilot counts and strata, analysis
+strategy, exclusions, and metric registry. Regenerating file hashes cannot
+make post-hoc preregistration meaning valid. Protocol meaning and status remain
+unchanged; external registration is still incomplete.

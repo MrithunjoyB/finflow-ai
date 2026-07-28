@@ -28,3 +28,17 @@ The bounded correction is recorded in
 `research/dataset-governance/amendments/phase1d-a1-evidence-binding.json`.
 It records the migrated synthetic fixture and unchanged protocol and
 preregistration meaning. The Phase 1D-A amendment remains unchanged history.
+
+Phase 1D-A.2 is recorded separately in
+`research/dataset-governance/amendments/phase1d-a2-sealed-evidence-graph.json`.
+Manifest/readiness contracts advance to `3.0.0`; processing-rights and bounded
+prior-state attestation contracts are `1.0.0`. The benchmark split policy
+retains `3.0.0` because its intended complete executable content did not
+change; its semantic identity is now pinned. The simulation-only split profile
+is corrected to `3.0.1` because its content differs from the benchmark policy.
+
+Protocol `0.1.0` remains unchanged and `draft_pre_registration`; the accepted
+canonical protocol now has a pinned complete semantic digest. The
+preregistration candidate advances to `1.2.0` only to bind that digest and
+refresh the split-policy byte hash. It remains
+`preregistration_candidate`. No real data or result was introduced.

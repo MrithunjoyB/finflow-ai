@@ -1,0 +1,56 @@
+{
+  "amendment_id": "phase1d-a2-sealed-evidence-graph",
+  "amendment_version": "1.0.0",
+  "status": "implemented_pre_acquisition",
+  "recorded_at": "2026-07-26T00:00:00+00:00",
+  "previous_versions": {
+    "governance_schema": "3.0.0",
+    "lifecycle_policy": "3.0.0",
+    "privacy_policy": "3.0.0",
+    "licence_policy": "3.0.0",
+    "annotation_schema": "3.0.0",
+    "split_policy": "3.0.0",
+    "split_field_registry": "3.0.0",
+    "freeze_manifest": "2.0.0",
+    "readiness_report": "2.0.0",
+    "processing_rights": "absent",
+    "prior_verified_state": "self_asserted_assignment_only",
+    "protocol_semantics": "raw_mapping_version_only"
+  },
+  "new_versions": {
+    "governance_schema": "3.0.0",
+    "lifecycle_policy": "3.0.0",
+    "privacy_policy": "3.0.0",
+    "licence_policy": "3.0.0",
+    "annotation_schema": "3.0.0",
+    "split_policy": "3.0.0-benchmark_and_3.0.1-simulation",
+    "split_field_registry": "3.0.0",
+    "freeze_manifest": "3.0.0",
+    "readiness_report": "3.0.0",
+    "processing_rights": "1.0.0",
+    "prior_verified_state": "1.0.0",
+    "protocol_semantics": "0.1.0-pinned"
+  },
+  "changed_invariants": [
+    "frozen cards require an exact factory-attested deeply immutable snapshot",
+    "split policy versions are pinned to complete target-mode semantics",
+    "protected assignments require resolved underlying-record identity",
+    "protocol 0.1.0 is bound to its complete canonical semantic digest",
+    "preregistration meaning is reconciled with the bound protocol",
+    "evidence timestamps obey dependency-specific causal edges",
+    "readiness findings reduce by invalid then incomplete then not_ready then ready",
+    "protected reassignment requires prior verified-state identity",
+    "processing rights are execution-mode and target-use specific",
+    "schema 3 compatibility defaults are prohibited",
+    "runtime provenance includes deterministic transitive local imports"
+  ],
+  "reason": "The independent Phase 1D-A.1 audit reproduced context forgery, semantic weakening, causal-order, decision-precedence, prior-state, rights, schema-default, and transitive-provenance bypasses.",
+  "compatibility_impact": "Manifest and readiness-report contracts advance to 3.0.0. The benchmark split policy remains 3.0.0 with its exact semantics pinned; the distinct engineering simulation profile is corrected to 3.0.1.",
+  "migrated_fixtures": [
+    "tests/fixtures/research/phase1d_a/valid_bundle"
+  ],
+  "protocol_impact": "Research protocol 0.1.0 remains unchanged, draft_pre_registration, and is now validated against its pinned semantic identity.",
+  "preregistration_impact": "The candidate records the protocol semantic digest and refreshed governance references; status remains preregistration_candidate.",
+  "real_data_admitted": false,
+  "research_results_added": false
+}

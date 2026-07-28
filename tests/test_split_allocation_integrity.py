@@ -46,6 +46,9 @@ def test_protected_replacement_intent_requires_previous_plan():
             "amendment_timestamp": "2026-07-26T12:00:00+00:00",
             "previous_assignment_sha256": "a" * 64,
             "previous_policy_version": "0.9.0",
+            "previous_policy_sha256": "b" * 64,
+            "previous_policy_semantic_sha256": "c" * 64,
+            "prior_verified_state_sha256": "d" * 64,
             "changed_assignment_record_ids": [
                 "phase1c-engineering-001"
             ],

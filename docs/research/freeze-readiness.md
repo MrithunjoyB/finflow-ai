@@ -8,11 +8,10 @@ provider or production-pipeline dependency.
 The manifest binds explicit paths and SHA-256 hashes for the governance
 registry, lifecycle/privacy/licence policies, annotation schema, assignments,
 annotation bundle, adjudications, gold records, agreement report, split policy,
-split assignments, leakage audit, governance amendment, preregistration
-candidate, and protocol. Missing artefacts yield `incomplete`; malformed or
-hash-mismatched evidence yields `invalid`; a complete graph that fails an
-invariant yields `not_ready`; only a complete, consistent, fully covered graph
-yields `ready`.
+split field registry, split assignments, leakage audit, governance amendment,
+machine-readable processing rights, preregistration candidate, and protocol.
+Optional protected-reassignment evidence binds the prior assignments, exact
+prior manifest, prior ready report, and typed prior-state attestation.
 
 `FreezeReadinessReport` records the target identity and lifecycle, evaluation
 timestamp, evaluated hashes, passed and failed checks, warnings, blocking
@@ -52,3 +51,38 @@ Frozen cards now consume a
 paths. Development cards remain conservative; release mode is disabled pending
 release-specific governance. Decision precedence is defined in
 [readiness decision semantics](readiness-decision-semantics.md).
+
+## Phase 1D-A.2 sealed evidence graph
+
+Manifest and report schema `3.0.0` add the execution mode, typed deterministic
+findings, runtime source-file manifest, processing-rights artefact, pinned
+protocol and split-policy semantic identities, and authenticated prior-state
+references. Schema-3 loaders reject missing required fields; compatibility
+defaults remain confined to explicitly loaded schema-1/schema-2 history.
+
+Loading, strict parsing, independently safe cross-checks, and final decision
+reduction are separate. The evaluator inspects every safely readable present
+artefact, preserves lower-severity findings, sorts them deterministically, and
+reduces them as `invalid > incomplete > not_ready > ready`. Malformed evidence
+therefore cannot be hidden by a prohibited target use, and a missing artefact
+cannot be presented as an ordinary not-ready condition.
+
+The evidence graph also enforces causal dependencies. Assignment precedes its
+annotation; cited annotations precede adjudication; required annotations and
+adjudication precede gold/QC finalisation; bundle inputs precede agreement;
+amendment, registry, rights, lineage and record review inputs precede split
+generation; split generation precedes leakage; and every required artefact
+must be no later than the recorded evaluation instant.
+
+Timestamp comparison uses timezone-aware instants. Equality is accepted on
+edges expressed as “input no later than output”; a one-microsecond reversal is
+invalid; equivalent instants in different UTC offsets compare equal. Naive
+timestamps are invalid. Consent dates retain their existing exclusive
+start-of-next-UTC-day expiry rule. Independent artefacts receive no invented
+ordering edge.
+
+The runtime code identity is derived deterministically from the load-bearing
+entry trees and every repository-local Python import reachable from them.
+Paths and byte digests are both bound. Cycles are deduplicated, external
+packages are excluded, and symlink or repository-escape ambiguity invalidates
+provenance.

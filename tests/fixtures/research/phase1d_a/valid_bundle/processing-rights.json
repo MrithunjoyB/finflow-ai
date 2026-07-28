@@ -1,0 +1,29 @@
+{
+  "dataset_id": "phase1d-a-synthetic-freeze-simulation",
+  "dataset_version": "1.0.0",
+  "execution_mode": "local_only",
+  "policy_version": "1.0.0",
+  "recorded_at": "2026-07-26T06:15:00+00:00",
+  "records": [
+    {
+      "allowed_research_uses": [
+        "governance_freeze_simulation"
+      ],
+      "annotation_permission": true,
+      "derived_data_publication_permission": true,
+      "external_provider_processing_permission": false,
+      "local_analysis_permission": true,
+      "prohibited_uses": [
+        "pilot_benchmark_evaluation",
+        "main_benchmark_evaluation",
+        "production_financial_decisions"
+      ],
+      "record_id": "phase1d-a-ready-001",
+      "redistribution_permission": true,
+      "source_purpose": "synthetic governance validation"
+    }
+  ],
+  "rights_semantics_sha256": "a4c7b6127d5f44409ba147524b58147f6ed5ed81689602ed852fd3d08ef38fc2",
+  "schema_version": "1.0.0",
+  "target_use": "governance_freeze_simulation"
+}

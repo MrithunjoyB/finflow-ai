@@ -28,6 +28,9 @@ be silently altered.
 Group identity has three representations: a known stable identifier, explicit
 unknown through `unresolved_grouping_fields`, or null/not-applicable. Protected
 splits reject unresolved identities when leakage cannot be ruled out.
+Phase 1D-A.2 makes underlying-record identity mandatory for every protected
+record and executes field-registry missing, unresolved, and unknown-value
+policies rather than treating them as prose.
 
 ## Consent evaluation
 
@@ -76,3 +79,18 @@ metric and warning recomputation.
 Phase 1D-B still owns real-data quarantine, access controls, retention,
 deletion, redaction processing, and admission enforcement. Phase 1D-A contains
 no real data, consent evidence, provider call, or legal-compliance claim.
+
+## Execution rights and schema boundary
+
+Processing rights are a separate strict artefact at dataset, target-use, and
+record level. `local_only` requires local-analysis and annotation permission
+but does not invent a provider requirement. `provider_backed` additionally
+requires both the privacy decision and rights artefact to grant external
+provider processing. Source purpose, allowed/prohibited research uses,
+derived-data publication, and redistribution are evaluated independently and
+contradictory grants are invalid.
+
+Schema `3.0.0` contracts require lifecycle, grouping, evidence, and policy
+fields explicitly. Historical schema-1/schema-2 loaders retain their bounded
+compatibility behavior, but a schema-3 artefact cannot gain readiness through
+a silently supplied default.

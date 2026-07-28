@@ -16,8 +16,12 @@ def test_registry_prohibited_target_use_cannot_be_ready(tmp_path: Path):
 
     report = evaluate_freeze_readiness(manifest_path)
 
-    assert report.readiness_decision == "not_ready"
+    assert report.readiness_decision == "invalid"
     assert any("prohibit" in reason.lower() for reason in report.blocking_reasons)
+    assert any(
+        "processing rights" in reason.lower()
+        for reason in report.blocking_reasons
+    )
 
 
 def test_target_use_missing_from_intended_uses_cannot_be_ready(tmp_path: Path):
@@ -29,7 +33,7 @@ def test_target_use_missing_from_intended_uses_cannot_be_ready(tmp_path: Path):
 
     report = evaluate_freeze_readiness(manifest_path)
 
-    assert report.readiness_decision == "not_ready"
+    assert report.readiness_decision == "invalid"
     assert any(
         "intended uses" in reason.lower()
         for reason in report.blocking_reasons

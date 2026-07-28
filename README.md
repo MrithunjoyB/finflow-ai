@@ -8,7 +8,7 @@ The project is a research and engineering prototype for review and testing. It i
 
 ## Research Rebuild
 
-The professional research study, **FinFlow: Evidence-Grounded, Cost-Aware Routing for Financial Document Analysis**, remains pre-acquisition and pre-registration. Completed research-foundation milestones are Phase 1A (the [draft protocol](research/protocol.json) and typed contracts), Phase 1B (the provider-free V0 offline harness), Phase 1C (the dataset-governance scaffold), and Phase 1D-A (cross-artifact governance hardening and freeze-readiness validation). No comparative result has been demonstrated, and academic novelty remains unverified pending literature review. Real-data quarantine and admission controls are deferred to Phase 1D-B. The audited legacy prototype remains preserved by the `prototype-v1-audited` tag and `archive/prototype-ui` branch.
+The professional research study, **FinFlow: Evidence-Grounded, Cost-Aware Routing for Financial Document Analysis**, remains pre-acquisition and pre-registration. Completed research-foundation milestones are Phase 1A (the [draft protocol](research/protocol.json) and typed contracts), Phase 1B (the provider-free V0 offline harness), Phase 1C (the dataset-governance scaffold), and Phase 1D-A.2 (sealed cross-artifact governance and freeze-readiness validation). No comparative result has been demonstrated, and academic novelty remains unverified pending literature review. Real-data quarantine and admission controls are deferred to Phase 1D-B. The audited legacy prototype remains preserved by the `prototype-v1-audited` tag and `archive/prototype-ui` branch.
 
 ## Problem
 

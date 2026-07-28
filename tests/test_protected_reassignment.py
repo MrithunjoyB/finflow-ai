@@ -33,6 +33,9 @@ def test_readiness_requires_prior_artifact_for_declared_replacement(
                 "amendment_timestamp": "2026-07-26T08:00:00+00:00",
                 "previous_assignment_sha256": "a" * 64,
                 "previous_policy_version": "2.0.0",
+                "previous_policy_sha256": "b" * 64,
+                "previous_policy_semantic_sha256": "c" * 64,
+                "prior_verified_state_sha256": "d" * 64,
                 "changed_assignment_record_ids": [
                     "phase1d-a-ready-001"
                 ],
@@ -46,7 +49,7 @@ def test_readiness_requires_prior_artifact_for_declared_replacement(
 
     assert report.readiness_decision == "incomplete"
     assert any(
-        "prior assignment" in reason
+        "prior verified-state" in reason
         for reason in report.blocking_reasons
     )
 
@@ -63,6 +66,9 @@ def test_previous_assignment_digest_must_match_supplied_plan():
         amendment_timestamp=datetime(2026, 7, 26, 8, tzinfo=timezone.utc),
         previous_assignment_sha256="a" * 64,
         previous_policy_version="2.0.0",
+        previous_policy_sha256="b" * 64,
+        previous_policy_semantic_sha256="c" * 64,
+        prior_verified_state_sha256="d" * 64,
         changed_assignment_record_ids=("phase1d-a-ready-001",),
     )
 

@@ -51,6 +51,12 @@ def test_frozen_card_contains_exact_supporting_hashes_and_coverage(monkeypatch):
     assert "Leakage coverage: 1" in card
     assert "Gold and quality-control evidence: verified" in card
     assert "legal-compliance claim" in card
+    assert "Execution mode: `local_only`" in card
+    assert "external-provider-processing=false" in card
+    assert (
+        context.artifact("processing_rights").parsed.rights_semantics_sha256
+        in card
+    )
 
 
 def test_frozen_card_does_not_fabricate_unknown_values():

@@ -11,7 +11,11 @@ from finflow_experiments.freeze_readiness import (
     REQUIRED_ARTIFACTS,
     FreezeReadinessReport,
 )
-from finflow_experiments.freeze_context import VerifiedFreezeContext
+from finflow_experiments.freeze_context import (
+    VerifiedFreezeContext,
+    assert_verified_freeze_context,
+)
+from finflow_experiments.evidence_contracts import ProcessingRightsArtifact
 
 
 def _items(values: Iterable[str]) -> str:
@@ -169,6 +173,7 @@ translation/reformat audit is required before a split is frozen.
 def _render_frozen_card(
     context: VerifiedFreezeContext,
 ) -> str:
+    context = assert_verified_freeze_context(context)
     registry = context.registry
     readiness_report = context.readiness_report
     if readiness_report.readiness_decision != "ready":
@@ -194,7 +199,13 @@ def _render_frozen_card(
         )
 
     records = tuple(registry.records)
+    rights = context.artifact("processing_rights").parsed
+    if type(rights) is not ProcessingRightsArtifact:
+        raise ContractValidationError(
+            "frozen dataset card requires typed processing-rights evidence"
+        )
     licences = []
+    processing_rights = []
     privacy = []
     restrictions = set(registry.redistribution_restrictions)
     for record in records:
@@ -224,6 +235,21 @@ def _render_frozen_card(
             f"decision={review.decision.value}; provider-processing="
             f"{str(review.provider_processing_permission).lower()}"
         )
+    for grant in rights.records:
+        processing_rights.append(
+            f"{grant.record_id}: execution={rights.execution_mode}; "
+            f"local-analysis={str(grant.local_analysis_permission).lower()}; "
+            "external-provider-processing="
+            f"{str(grant.external_provider_processing_permission).lower()}; "
+            f"annotation={str(grant.annotation_permission).lower()}; "
+            "publish-derived-data="
+            f"{str(grant.derived_data_publication_permission).lower()}; "
+            f"redistribute={str(grant.redistribution_permission).lower()}; "
+            f"source-purpose={grant.source_purpose}; "
+            "allowed-uses="
+            f"{','.join(grant.allowed_research_uses) or 'none'}; "
+            f"prohibited-uses={','.join(grant.prohibited_uses) or 'none'}"
+        )
     hashes = "\n".join(
         f"- `{name}`: `{digest}`"
         for name, digest in sorted(
@@ -239,6 +265,7 @@ def _render_frozen_card(
 - Card mode: `frozen`
 - Target lifecycle: `{readiness_report.target_lifecycle}`
 - Target mode: `{readiness_report.target_mode}`
+- Execution mode: `{readiness_report.execution_mode}`
 - Target use: `{readiness_report.target_use}`
 - Target record IDs: {", ".join(f"`{item}`" for item in readiness_report.target_record_ids)}
 - Governed records: {len(readiness_report.target_record_ids)}
@@ -268,6 +295,14 @@ Prohibited:
 ## Analysis, redistribution, and annotation-publication rights
 
 {_items(licences)}
+
+Machine-readable processing rights:
+
+{_items(processing_rights)}
+
+- Processing-rights semantic digest: `{rights.rights_semantics_sha256}`
+- Provider-backed execution is permitted only where both the record-level
+  privacy decision and processing-rights evidence explicitly allow it.
 
 ## Privacy and redaction review
 

@@ -30,6 +30,15 @@ from finflow_core.text_normalization import (
 ALGORITHM_VERSION = "2.0.0"
 TOKEN_SHINGLE_SIZE = 3
 DEFAULT_NEAR_DUPLICATE_THRESHOLD = Decimal("0.80")
+UNRESOLVED_IDENTITY_VALUES = {
+    "unknown",
+    "unresolved",
+    "__unknown__",
+    "__unresolved__",
+    "not_known",
+    "pending",
+    "tbd",
+}
 
 
 def token_shingles(text: str, size: int = TOKEN_SHINGLE_SIZE) -> Set[Tuple[str, ...]]:
@@ -349,8 +358,20 @@ def audit_leakage(
             ),
         ]
     )
+    underlying_coverage_reasons = tuple(
+        f"{item.candidate_id}: underlying_record_id unresolved"
+        for item in records
+        if (
+            item.underlying_record_id is None
+            or item.underlying_record_id.strip().casefold()
+            in UNRESOLVED_IDENTITY_VALUES
+            or "underlying_record_id" in item.unresolved_grouping_fields
+        )
+    )
     missing_coverage_reasons = (
-        screening_coverage_reasons + assignment_coverage_reasons
+        screening_coverage_reasons
+        + assignment_coverage_reasons
+        + underlying_coverage_reasons
     )
     if screening_coverage_reasons:
         warning_messages.append(
@@ -360,6 +381,10 @@ def audit_leakage(
     if assignment_coverage_reasons:
         warning_messages.append(
             "Split-assignment coverage does not match the eligible record set."
+        )
+    if underlying_coverage_reasons:
+        warning_messages.append(
+            "Underlying-record leakage coverage is incomplete."
         )
     counts = Counter(split_by_record.values())
     eligible_record_set_sha256 = _canonical_sha256(
@@ -468,6 +493,19 @@ def audit_leakage(
             ),
             finding_count=len(source),
             failed=bool(source),
+        ),
+        _dimension(
+            "underlying_record",
+            executed=bool(assignments),
+            input_count=len(records),
+            inspected_count=(
+                len(records) - len(underlying_coverage_reasons)
+                if assignments
+                else 0
+            ),
+            finding_count=len(underlying),
+            warnings=underlying_coverage_reasons,
+            failed=bool(underlying),
         ),
         _dimension(
             "reporting_period",

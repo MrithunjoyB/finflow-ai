@@ -1,6 +1,6 @@
 {
   "algorithm_version": "2.0.0",
-  "assignment_set_sha256": "d59694c23fb7f418d99ed291bd5f8aab636eee3217a9ec390ab335a55e03b385",
+  "assignment_set_sha256": "d8b170efda742b350cd17718220061b9d9eeec5fa7251ffb7263f5e446c05b84",
   "assignments": [
     {
       "amendment_id": null,
@@ -8,7 +8,7 @@
       "amendment_reviewer_id": null,
       "amendment_timestamp": null,
       "assigned_split": "fixture_protected",
-      "assignment_digest": "1303b957dca1bff766e46ee8d2e2499eaa1421db0a5c1b2065faa39ca9b2048c",
+      "assignment_digest": "c676e85c4e386ab145d17ff1de2ade5d503330c5b3d1220bf4294e953da5672e",
       "assignment_reason": "deterministic group-first assignment; all related identifiers remain together",
       "group_ids": [
         "document_fingerprint:2222222222222222222222222222222222222222222222222222222222222222",
@@ -22,7 +22,7 @@
         "generator_family_id:phase1d-a-generator",
         "translation_group_id:fixture-original-language"
       ],
-      "policy_version": "3.0.0",
+      "policy_version": "3.0.1",
       "previous_assignment_digest": null,
       "protected_holdout": true,
       "record_id": "phase1d-a-ready-001",
@@ -116,7 +116,7 @@
     },
     "balance_tolerance_enforced": true,
     "field_registry_version": "3.0.0",
-    "policy_version": "3.0.0",
+    "policy_version": "3.0.1",
     "related_component_count": 1,
     "seed": 104729,
     "target_counts": {
@@ -127,7 +127,7 @@
   "dataset_version": "1.0.0",
   "field_registry_version": "3.0.0",
   "generated_at": "2026-07-26T07:00:00+00:00",
-  "policy_version": "3.0.0",
+  "policy_version": "3.0.1",
   "schema_version": "3.0.0",
   "target_record_ids": [
     "phase1d-a-ready-001"

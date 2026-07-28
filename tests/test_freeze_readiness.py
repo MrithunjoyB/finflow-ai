@@ -35,7 +35,7 @@ def test_complete_synthetic_artifact_graph_is_ready_and_deterministic(monkeypatc
     assert not first.blocking_reasons
     assert first.readiness_digest == second.readiness_digest
     assert first.report_id == second.report_id
-    assert first.coverage["verified_artifact_count"] == 18
+    assert first.coverage["verified_artifact_count"] == 19
 
 
 def test_missing_artifact_returns_incomplete(tmp_path):

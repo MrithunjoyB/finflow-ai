@@ -138,6 +138,7 @@ def test_complete_clean_audit_is_unqualified_and_dimensioned():
         "entity",
         "template",
         "source_family",
+        "underlying_record",
         "reporting_period",
         "synthetic_generator_family",
         "translation_reformat_family",

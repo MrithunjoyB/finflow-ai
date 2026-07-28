@@ -69,14 +69,15 @@
     "V5_ROUTED_VERIFIED"
   ],
   "protocol_reference": "research/protocol.json",
+  "protocol_semantic_sha256": "cea4353242ae51f1a9d600fbd71ea085eeb59b284711ee3b39b734e9ee0a44d4",
   "protocol_sha256": "56bdab28b6ae2d253ce53c5318a56e8b2a202535a8a650cf33573e5763d2e1ca",
   "protocol_version": "0.1.0",
   "research_question": "Under controlled financial-document workflows, does calibrated routing to a minimal set of specialised analytical roles improve evidence-grounded report quality per unit cost and latency compared with deterministic extraction, a generic single agent, an oracle-selected specialist, and all-role execution?",
   "result_claims": [],
-  "snapshot_version": "1.1.0",
+  "snapshot_version": "1.2.0",
   "split_policy_reference": "tests/fixtures/research/phase1d_a/valid_bundle/split-policy.json",
-  "split_policy_sha256": "3d03936fba09a76a7889ef7e69a32a31d790b67ccb7893e6cd607f89b22d0f54",
-  "split_policy_version": "3.0.0",
+  "split_policy_sha256": "cabc322df61cfb80e616b6aeae674f6c0d0e0447bfb8933c48837899afae5fc2",
+  "split_policy_version": "3.0.1",
   "statistical_plan": [
     "pilot paired descriptive differences, bootstrap confidence intervals, effect sizes, routing confusion matrices, failure summaries, metric distributions, and applicable inter-rater agreement",
     "main-study paired bootstrap confidence intervals, appropriate paired permutation or non-parametric tests, effect sizes, multiple-comparison correction, and justified non-inferiority analysis",

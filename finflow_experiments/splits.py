@@ -5,9 +5,10 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter, defaultdict
+from dataclasses import fields
 from decimal import Decimal
 from pathlib import Path
-from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 from finflow_core.contracts import ContractValidationError
 from finflow_core.dataset_contracts import (
@@ -34,6 +35,15 @@ PROTOCOL_PILOT_STRATA = (
     "marketing_finance",
     "mixed_ambiguous",
 )
+UNRESOLVED_IDENTITY_VALUES = {
+    "unknown",
+    "unresolved",
+    "__unknown__",
+    "__unresolved__",
+    "not_known",
+    "pending",
+    "tbd",
+}
 
 _GROUP_REASON_BY_FIELD = {
     "document_fingerprint": "exact_document_hash",
@@ -215,6 +225,13 @@ def _assignment_digest(
                 policy.previous_assignment_sha256
             ),
             "previous_policy_version": policy.previous_policy_version,
+            "previous_policy_sha256": policy.previous_policy_sha256,
+            "previous_policy_semantic_sha256": (
+                policy.previous_policy_semantic_sha256
+            ),
+            "prior_verified_state_sha256": (
+                policy.prior_verified_state_sha256
+            ),
             "changed_assignment_record_ids": list(
                 policy.changed_assignment_record_ids
             ),
@@ -358,6 +375,9 @@ def plan_split(
     policy: DatasetSplitPolicy,
     *,
     previous_assignments: Sequence[DatasetSplitAssignment] = (),
+    prior_verified_state: Optional[Any] = None,
+    prior_verified_state_artifact_sha256: Optional[str] = None,
+    target_use: Optional[str] = None,
 ) -> Tuple[Tuple[DatasetSplitAssignment, ...], dict]:
     if policy.deterministic_algorithm_version not in (
         LEGACY_ALGORITHM_VERSION,
@@ -406,14 +426,41 @@ def plan_split(
     if protected_plan:
         for record in records:
             unresolved = set(record.unresolved_grouping_fields)
+            underlying = record.underlying_record_id
+            if (
+                underlying is None
+                or underlying.strip().casefold() in UNRESOLVED_IDENTITY_VALUES
+                or "underlying_record_id" in unresolved
+            ):
+                raise ContractValidationError(
+                    "protected split assignment requires a resolved "
+                    "underlying_record_id"
+                )
             for field in policy.grouping_fields:
-                if field in unresolved or (
-                    field == "near_duplicate_text"
-                    and record.screening_text is None
+                value = _group_value(record, field)
+                placeholder = (
+                    isinstance(value, str)
+                    and value.strip().casefold()
+                    in UNRESOLVED_IDENTITY_VALUES
+                )
+                if (
+                    field in unresolved
+                    or placeholder
+                    or (
+                        field == "near_duplicate_text"
+                        and record.screening_text is None
+                    )
                 ):
                     raise ContractValidationError(
                         "protected split assignment is blocked by unresolved "
                         f"grouping identity: {field}"
+                    )
+            for field in policy.balancing_fields:
+                value = _field_value(record, field)
+                if value.strip().casefold() in UNRESOLVED_IDENTITY_VALUES:
+                    raise ContractValidationError(
+                        "protected split assignment is blocked by unresolved "
+                        f"balancing identity: {field}"
                     )
     for allocation in allocations:
         if allocation.final_evaluation and any(
@@ -491,6 +538,70 @@ def plan_split(
         ):
             raise ContractValidationError(
                 "split policy previous assignment hash does not match supplied artefact"
+            )
+        from .evidence_contracts import (
+            PriorVerifiedStateAttestation,
+            canonical_sha256,
+            prior_verified_state_from_dict,
+        )
+
+        if type(prior_verified_state) is not PriorVerifiedStateAttestation:
+            raise ContractValidationError(
+                "protected reassignment requires a prior verified-state attestation"
+            )
+        reparsed_prior_state = prior_verified_state_from_dict(
+            {
+                definition.name: dataset_contract_to_dict(
+                    getattr(prior_verified_state, definition.name)
+                )
+                for definition in fields(prior_verified_state)
+            }
+        )
+        if reparsed_prior_state != prior_verified_state:
+            raise ContractValidationError(
+                "protected reassignment prior verified-state object is invalid"
+            )
+        if (
+            not isinstance(prior_verified_state_artifact_sha256, str)
+            or len(prior_verified_state_artifact_sha256) != 64
+            or any(
+                character not in "0123456789abcdef"
+                for character in prior_verified_state_artifact_sha256
+            )
+            or prior_verified_state_artifact_sha256
+            != policy.prior_verified_state_sha256
+        ):
+            raise ContractValidationError(
+                "protected reassignment requires the exact prior "
+                "verified-state artifact identity"
+            )
+        if not isinstance(target_use, str) or not target_use.strip():
+            raise ContractValidationError(
+                "protected reassignment requires the exact target use"
+            )
+        if (
+            prior_verified_state.dataset_id != registry.dataset_name
+            or prior_verified_state.dataset_version != registry.dataset_version
+            or prior_verified_state.target_use != target_use
+            or prior_verified_state.registry_semantic_sha256
+            != canonical_sha256(registry)
+            or prior_verified_state.target_record_ids
+            != tuple(sorted(allowed_ids))
+            or prior_verified_state.assignment_set_sha256
+            != assignment_set_digest(previous_assignments)
+            or prior_verified_state.split_policy_version
+            != policy.previous_policy_version
+            or prior_verified_state.split_policy_sha256
+            != policy.previous_policy_sha256
+            or prior_verified_state.split_policy_semantic_sha256
+            != policy.previous_policy_semantic_sha256
+            or prior_verified_state.field_registry_version
+            != policy.field_registry_version
+            or prior_verified_state.readiness_decision != "ready"
+        ):
+            raise ContractValidationError(
+                "prior verified-state attestation does not bind the supplied "
+                "dataset, target coverage, policy, and assignments"
             )
     previous_by_record = {
         item.record_id: item for item in previous_assignments

@@ -32,9 +32,12 @@
     "translation_group_id"
   ],
   "leakage_threshold": "0.80",
-  "policy_version": "3.0.0",
+  "policy_version": "3.0.1",
   "previous_assignment_sha256": null,
+  "previous_policy_semantic_sha256": null,
+  "previous_policy_sha256": null,
   "previous_policy_version": null,
+  "prior_verified_state_sha256": null,
   "protected_holdout_rules": [
     "Engineering-only fixture verifies protected assignment controls."
   ],

@@ -1,8 +1,9 @@
 {
-  "snapshot_version": "1.1.0",
+  "snapshot_version": "1.2.0",
   "protocol_version": "0.1.0",
   "protocol_reference": "research/protocol.json",
   "protocol_sha256": "56bdab28b6ae2d253ce53c5318a56e8b2a202535a8a650cf33573e5763d2e1ca",
+  "protocol_semantic_sha256": "cea4353242ae51f1a9d600fbd71ea085eeb59b284711ee3b39b734e9ee0a44d4",
   "dataset_policy_version": "3.0.0",
   "dataset_policy_hashes": [
     "research/dataset-governance/licence-policy.json:938fdc8c9156f5bb8561f112b64201a417deec69b7527a0c431a647661c45490",
@@ -15,7 +16,7 @@
   "annotation_schema_sha256": "6aa576bcf6e69e456c05ac8c0235da3ecc657434c3cd70b0bd302b1dfe2004a0",
   "split_policy_version": "3.0.0",
   "split_policy_reference": "research/dataset-governance/split-policy.json",
-  "split_policy_sha256": "42e671c5c02842a927ce230a9410da65f2b12da6609af8f59eeb25a02683654b",
+  "split_policy_sha256": "bca896f7c3a2b23b594fc098a370718cfd5ef985f0addb3ceb7fc8dadba85ea6",
   "metric_registry_sha256": "2d1284bf5780f684e765677ab83487dfa016a14f01fde43ee7cd8d9f853bff43",
   "research_question": "Under controlled financial-document workflows, does calibrated routing to a minimal set of specialised analytical roles improve evidence-grounded report quality per unit cost and latency compared with deterministic extraction, a generic single agent, an oracle-selected specialist, and all-role execution?",
   "hypotheses": [

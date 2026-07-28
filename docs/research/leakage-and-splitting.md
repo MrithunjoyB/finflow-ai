@@ -60,6 +60,35 @@ artefact mandatory. Old/new policy versions, old assignment digest, changed
 record IDs, reviewer, reason, and timestamp are checked; unchanged records
 remain auditable in both complete artefacts.
 
+## Phase 1D-A.2 semantic and prior-state sealing
+
+Split policy `3.0.0` is the canonical benchmark profile. The distinct
+engineering-only simulation profile is `3.0.1`; it is not benchmark evidence.
+Each accepted version/mode pair has a pinned canonical semantic digest over its
+complete executable meaning: lifecycle/mode, algorithm, allocations, fixed and
+proportional rules, rounding, tolerance, exact grouping/balancing profiles,
+missing/unresolved/unknown handling, protected restrictions, amendment and
+reassignment rules, leakage grouping, and field-registry semantics. Changing
+any executable rule under the same version is invalid even if all file hashes
+are regenerated.
+
+The exact protected grouping profile includes `underlying_record_id`. Missing,
+explicitly unresolved, or placeholder underlying identities block a protected
+split. Equal underlying identities join one component and cannot cross a
+protected boundary. Underlying identity participates in assignment
+recomputation, assignment digest, persisted leakage identity, coverage, and
+the required leakage dimensions.
+
+A prior assignment file is not authority by itself. Protected reassignment
+requires a schema-`1.0.0` `PriorVerifiedStateAttestation` binding dataset and
+version, exact target use and IDs, registry byte and semantic identities,
+prior split-policy byte and semantic identities, field registry, assignment
+set, prior manifest, prior ready-report digest, runtime commit/source identity,
+evaluation time, and its own non-circular digest. Readiness also checks the
+captured prior manifest/report graph and causal order. Another dataset/use,
+partial coverage, a non-ready report, unsupported attestation version,
+self-attestation, or any mismatched prior identity is invalid.
+
 Persisted leakage uses a strict typed contract and must equal full
 recomputation: outcome, qualification, counts, coverage, every dimension,
 parameters, findings, warnings, exclusions, algorithms, normalization,

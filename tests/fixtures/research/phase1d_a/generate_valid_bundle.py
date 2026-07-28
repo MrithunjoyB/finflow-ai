@@ -397,7 +397,7 @@ def main() -> None:
     _write(agreement_path, agreement_stable)
 
     split_policy_payload = {
-        "policy_version": "3.0.0",
+        "policy_version": "3.0.1",
         "allowed_lifecycle_classes": ["engineering_fixture"],
         "split_allocations": [
             {
@@ -445,6 +445,9 @@ def main() -> None:
         "previous_assignment_sha256": None,
         "previous_policy_version": None,
         "changed_assignment_record_ids": [],
+        "previous_policy_sha256": None,
+        "previous_policy_semantic_sha256": None,
+        "prior_verified_state_sha256": None,
     }
     split_policy = split_policy_from_dict(split_policy_payload)
     split_policy_path = OUTPUT / "split-policy.json"
@@ -491,13 +494,45 @@ def main() -> None:
     preregistration["annotation_schema_sha256"] = _sha(
         canonical / "annotation-schema.json"
     )
-    preregistration["split_policy_version"] = "3.0.0"
+    preregistration["split_policy_version"] = "3.0.1"
     preregistration["split_policy_reference"] = (
         "tests/fixtures/research/phase1d_a/valid_bundle/split-policy.json"
     )
     preregistration["split_policy_sha256"] = _sha(split_policy_path)
     preregistration_path = OUTPUT / "preregistration-candidate.json"
     _write(preregistration_path, preregistration)
+
+    rights_path = OUTPUT / "processing-rights.json"
+    rights = {
+        "schema_version": "1.0.0",
+        "dataset_id": registry.dataset_name,
+        "dataset_version": registry.dataset_version,
+        "target_use": "governance_freeze_simulation",
+        "execution_mode": "local_only",
+        "policy_version": "1.0.0",
+        "recorded_at": "2026-07-26T06:15:00+00:00",
+        "records": [
+            {
+                "record_id": "phase1d-a-ready-001",
+                "local_analysis_permission": True,
+                "external_provider_processing_permission": False,
+                "annotation_permission": True,
+                "derived_data_publication_permission": True,
+                "redistribution_permission": True,
+                "source_purpose": "synthetic governance validation",
+                "allowed_research_uses": [
+                    "governance_freeze_simulation"
+                ],
+                "prohibited_uses": [
+                    "pilot_benchmark_evaluation",
+                    "main_benchmark_evaluation",
+                    "production_financial_decisions"
+                ],
+            }
+        ],
+    }
+    rights["rights_semantics_sha256"] = canonical_sha256(rights)
+    _write(rights_path, rights)
 
     external_artifacts = {
         "lifecycle_policy": canonical / "lifecycle-policy.json",
@@ -508,7 +543,7 @@ def main() -> None:
         "governance_amendment": (
             canonical
             / "amendments"
-            / "phase1d-a1-evidence-binding.json"
+            / "phase1d-a2-sealed-evidence-graph.json"
         ),
         "protocol": ROOT / "research" / "protocol.json",
     }
@@ -523,6 +558,7 @@ def main() -> None:
         "split_policy": split_policy_path,
         "split_assignments": split_assignments_path,
         "leakage_audit": leakage_path,
+        "processing_rights": rights_path,
         "preregistration": preregistration_path,
     }
     record_payload = registry_payload["records"][0]
@@ -536,7 +572,7 @@ def main() -> None:
             "registry_sha256": _sha(registry_path),
             "lineage_mode": "synthetic_simulation",
             "previous_registry_sha256": None,
-            "amendment_id": "phase1d-a1-evidence-binding",
+            "amendment_id": "phase1d-a2-sealed-evidence-graph",
             "records": [
                 {
                     "record_id": record_payload["candidate_id"],
@@ -594,13 +630,14 @@ def main() -> None:
     _write(preregistration_path, preregistration)
     all_artifacts = {**external_artifacts, **local_artifacts}
     manifest = {
-        "schema_version": "2.0.0",
+        "schema_version": "3.0.0",
         "target_dataset_id": registry.dataset_name,
         "target_dataset_version": registry.dataset_version,
         "target_lifecycle": "engineering_fixture",
         "target_use": "governance_freeze_simulation",
         "target_record_ids": ["phase1d-a-ready-001"],
         "target_mode": "synthetic_simulation",
+        "execution_mode": "local_only",
         "requested_card_mode": "frozen",
         "evaluation_timestamp": EVALUATED_AT,
         "engineering_test_only": True,

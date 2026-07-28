@@ -13,6 +13,14 @@ from finflow_core.dataset_contracts import (
     load_preregistration_snapshot,
     load_split_policy,
 )
+from finflow_experiments.evidence_contracts import (
+    split_field_registry_from_dict,
+    validate_split_policy_semantics,
+)
+from finflow_experiments.protocol_contracts import (
+    protocol_from_dict,
+    validate_preregistration_protocol_alignment,
+)
 
 
 def _sha256(path: Path) -> str:
@@ -73,39 +81,57 @@ def check_preregistration(
             )
         checked.append(reference)
 
-    protocol = json.loads(protocol_path.read_text(encoding="utf-8"))
-    if protocol.get("protocol_version") != snapshot.protocol_version:
+    try:
+        protocol_raw = json.loads(protocol_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ContractValidationError(
+            "canonical protocol could not be parsed safely"
+        ) from exc
+    protocol = protocol_from_dict(protocol_raw)
+    if protocol.protocol_version != snapshot.protocol_version:
         raise ContractValidationError("snapshot protocol version does not match")
-    if protocol.get("status") != "draft_pre_registration":
+    if protocol.status != "draft_pre_registration":
         raise ContractValidationError(
             "canonical protocol status must remain draft_pre_registration"
         )
-    if protocol.get("research_question") != snapshot.research_question:
-        raise ContractValidationError("snapshot research question does not match")
-    if tuple(item["id"] for item in protocol.get("hypotheses", [])) != snapshot.hypotheses:
-        raise ContractValidationError("snapshot hypotheses do not match protocol")
-    if tuple(item["id"] for item in protocol.get("primary_variants", [])) != snapshot.primary_variants:
-        raise ContractValidationError("snapshot primary variants do not match protocol")
-    if tuple(item["id"] for item in protocol.get("optional_variants", [])) != snapshot.optional_variants:
-        raise ContractValidationError("snapshot optional variants do not match protocol")
-    metric_payload = json.dumps(
-        protocol.get("metric_registry"),
-        ensure_ascii=False,
-        sort_keys=True,
-        separators=(",", ":"),
-    ).encode("utf-8")
-    if hashlib.sha256(metric_payload).hexdigest() != snapshot.metric_registry_sha256:
-        raise ContractValidationError("snapshot metric registry hash does not match")
+    validate_preregistration_protocol_alignment(snapshot, protocol)
     annotation_schema = json.loads(annotation_path.read_text(encoding="utf-8"))
     if annotation_schema.get("schema_version") != snapshot.annotation_schema_version:
         raise ContractValidationError("snapshot annotation schema version does not match")
     split_policy = load_split_policy(split_path)
     if split_policy.policy_version != snapshot.split_policy_version:
         raise ContractValidationError("snapshot split policy version does not match")
+    field_registry_reference = next(
+        (
+            reference
+            for reference in expected
+            if reference.endswith("split-field-registry.json")
+        ),
+        None,
+    )
+    if field_registry_reference is None:
+        raise ContractValidationError(
+            "snapshot does not bind the split field registry"
+        )
+    field_registry_path = _resolve_reference(root, field_registry_reference)
+    try:
+        field_registry_raw = json.loads(
+            field_registry_path.read_text(encoding="utf-8")
+        )
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ContractValidationError(
+            "split field registry could not be parsed safely"
+        ) from exc
+    field_registry = split_field_registry_from_dict(field_registry_raw)
+    validate_split_policy_semantics(
+        split_policy,
+        field_registry,
+        target_mode="benchmark_freeze",
+    )
     return {
         "snapshot": snapshot,
         "checked_references": tuple(checked),
-        "protocol_status": protocol["status"],
+        "protocol_status": protocol.status,
         "external_registration_completed": False,
         "result_claim_count": 0,
     }

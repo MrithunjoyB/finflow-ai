@@ -21,6 +21,14 @@ in granted status, a safe evidence reference, permitted research uses, and
 human privacy approval. Consent documents themselves are not committed.
 Provider processing is a separate explicit boolean and is never inferred.
 
+Phase 1D-A.2 adds a strict per-freeze processing-rights artefact. It binds the
+dataset/version, exact target use, execution mode, record coverage, local
+analysis, external provider processing, annotation, derived-data publication,
+redistribution, source purpose, allowed research uses, prohibited uses, and a
+canonical semantic digest. `local_only` does not require provider permission;
+`provider_backed` requires compatible grants in both privacy and rights
+evidence. The current synthetic simulation is explicitly `local_only`.
+
 Privacy review covers direct and contact identifiers; account, customer,
 employee, and vendor identifiers; bank/payment details; sensitive business
 values; private contracts; PDF metadata and document properties; and

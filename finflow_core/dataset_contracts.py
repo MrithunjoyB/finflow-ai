@@ -178,6 +178,26 @@ SUPPORTED_GROUPING_FIELDS = {
     "generator_family_id",
     "translation_group_id",
 }
+REQUIRED_PROTECTED_BALANCING_FIELDS = (
+    "stratum",
+    "media_type",
+    "source_type",
+    "data_classification",
+    "entity_group",
+    "template_family",
+)
+REQUIRED_PROTECTED_GROUPING_FIELDS = (
+    "document_fingerprint",
+    "normalised_text_fingerprint",
+    "near_duplicate_text",
+    "entity_group_id",
+    "template_family_id",
+    "source_family_id",
+    "underlying_record_id",
+    "reporting_period_with_entity",
+    "generator_family_id",
+    "translation_group_id",
+)
 
 
 def _non_blank(value: Any, name: str) -> str:
@@ -2159,6 +2179,9 @@ class DatasetSplitPolicy:
     changed_assignment_record_ids: Tuple[str, ...] = field(
         default_factory=tuple
     )
+    previous_policy_sha256: Optional[str] = None
+    previous_policy_semantic_sha256: Optional[str] = None
+    prior_verified_state_sha256: Optional[str] = None
 
     def __post_init__(self) -> None:
         _semver(self.policy_version, "policy_version")
@@ -2256,6 +2279,14 @@ class DatasetSplitPolicy:
                 self.previous_assignment_sha256,
                 "previous_assignment_sha256",
             )
+        for name in (
+            "previous_policy_sha256",
+            "previous_policy_semantic_sha256",
+            "prior_verified_state_sha256",
+        ):
+            value = getattr(self, name)
+            if value is not None:
+                _sha256(value, name)
         if self.previous_policy_version is not None:
             _semver(self.previous_policy_version, "previous_policy_version")
         if not isinstance(self.changed_assignment_record_ids, tuple):
@@ -2278,6 +2309,9 @@ class DatasetSplitPolicy:
             self.amendment_timestamp,
             self.previous_assignment_sha256,
             self.previous_policy_version,
+            self.previous_policy_sha256,
+            self.previous_policy_semantic_sha256,
+            self.prior_verified_state_sha256,
         )
         if self.amendment_id is None and any(
             item is not None for item in amendment_metadata
@@ -2289,7 +2323,8 @@ class DatasetSplitPolicy:
             item is None for item in amendment_metadata
         ):
             raise ContractValidationError(
-                "amendments require reason, reviewer, timestamp, and previous assignment hash"
+                "amendments require reason, reviewer, timestamp, prior policy "
+                "identity, prior assignment hash, and prior verified-state identity"
             )
         if self.amendment_id is None and self.changed_assignment_record_ids:
             raise ContractValidationError(
@@ -2599,6 +2634,7 @@ class PreregistrationSnapshot:
     protocol_version: str
     protocol_reference: str
     protocol_sha256: str
+    protocol_semantic_sha256: str
     dataset_policy_version: str
     dataset_policy_hashes: Tuple[str, ...]
     annotation_schema_version: str
@@ -2655,6 +2691,7 @@ class PreregistrationSnapshot:
             _non_blank(getattr(self, name), name)
         for name in (
             "protocol_sha256",
+            "protocol_semantic_sha256",
             "annotation_schema_sha256",
             "split_policy_sha256",
             "metric_registry_sha256",
@@ -3022,8 +3059,12 @@ def _consent_from_dict(data: Any) -> ConsentRecord:
     )
 
 
-def _privacy_from_dict(data: Any) -> PrivacyReview:
-    if isinstance(data, Mapping):
+def _privacy_from_dict(
+    data: Any,
+    *,
+    allow_legacy_defaults: bool = True,
+) -> PrivacyReview:
+    if allow_legacy_defaults and isinstance(data, Mapping):
         data = dict(data)
         data.setdefault("approved_exception", None)
     raw = _strict(data, PrivacyReview)
@@ -3115,8 +3156,16 @@ def _workflow_transition_from_dict(data: Any) -> WorkflowTransitionRecord:
     )
 
 
-def candidate_record_from_dict(data: Any) -> CandidateDatasetRecord:
-    if isinstance(data, Mapping):
+def candidate_record_from_dict(
+    data: Any,
+    *,
+    schema_version: str = SCHEMA_VERSION,
+) -> CandidateDatasetRecord:
+    if (
+        schema_version
+        in (SCHEMA_VERSION, HARDENED_GOVERNANCE_SCHEMA_VERSION)
+        and isinstance(data, Mapping)
+    ):
         data = dict(data)
         data.setdefault("lifecycle_transitions", [])
         data.setdefault("workflow_transition_records", [])
@@ -3133,7 +3182,13 @@ def candidate_record_from_dict(data: Any) -> CandidateDatasetRecord:
         proposed_stratum=raw["proposed_stratum"],
         source_provenance=_source_from_dict(raw["source_provenance"]),
         consent_record=_consent_from_dict(raw["consent_record"]),
-        privacy_review=_privacy_from_dict(raw["privacy_review"]),
+        privacy_review=_privacy_from_dict(
+            raw["privacy_review"],
+            allow_legacy_defaults=(
+                schema_version
+                in (SCHEMA_VERSION, HARDENED_GOVERNANCE_SCHEMA_VERSION)
+            ),
+        ),
         document_fingerprint=raw["document_fingerprint"],
         normalised_text_fingerprint=raw["normalised_text_fingerprint"],
         entity_group_id=raw["entity_group_id"],
@@ -3224,7 +3279,13 @@ def governance_registry_from_dict(data: Any) -> GovernanceRegistry:
         known_biases=_strings(raw["known_biases"], "known_biases"),
         unresolved_fields=_strings(raw["unresolved_fields"], "unresolved_fields"),
         version_history=_strings(raw["version_history"], "version_history"),
-        records=tuple(candidate_record_from_dict(item) for item in raw["records"]),
+        records=tuple(
+            candidate_record_from_dict(
+                item,
+                schema_version=raw["schema_version"],
+            )
+            for item in raw["records"]
+        ),
     )
 
 
@@ -3319,8 +3380,12 @@ def _assignment_from_dict(data: Any) -> AnnotationAssignment:
     )
 
 
-def _annotation_from_dict(data: Any) -> AnnotationRecord:
-    if isinstance(data, Mapping):
+def _annotation_from_dict(
+    data: Any,
+    *,
+    allow_legacy_defaults: bool = True,
+) -> AnnotationRecord:
+    if allow_legacy_defaults and isinstance(data, Mapping):
         data = dict(data)
         data.setdefault("material_risk_references", [])
         data.setdefault("unsupported_conclusion_boundaries", [])
@@ -3393,8 +3458,12 @@ def _adjudicated_field_resolution_from_dict(
     )
 
 
-def _adjudication_from_dict(data: Any) -> AdjudicationRecord:
-    if isinstance(data, Mapping):
+def _adjudication_from_dict(
+    data: Any,
+    *,
+    allow_legacy_defaults: bool = True,
+) -> AdjudicationRecord:
+    if allow_legacy_defaults and isinstance(data, Mapping):
         data = dict(data)
         data.setdefault("adjudication_id", None)
         data.setdefault("annotation_schema_version", None)
@@ -3431,8 +3500,12 @@ def _adjudication_from_dict(data: Any) -> AdjudicationRecord:
     )
 
 
-def _gold_from_dict(data: Any) -> GoldAnnotation:
-    if isinstance(data, Mapping):
+def _gold_from_dict(
+    data: Any,
+    *,
+    allow_legacy_defaults: bool = True,
+) -> GoldAnnotation:
+    if allow_legacy_defaults and isinstance(data, Mapping):
         data = dict(data)
         data.setdefault("material_risk_references", [])
         data.setdefault("unsupported_conclusion_boundaries", [])
@@ -3498,18 +3571,18 @@ def annotation_bundle_from_dict(data: Any) -> AnnotationBundle:
     _no_absolute_local_path(data)
     raw = _strict(data, AnnotationBundle)
     if raw["schema_version"] == EVIDENCE_BOUND_ANNOTATION_SCHEMA_VERSION:
-        adjudication_fields = set(AdjudicationRecord.__dataclass_fields__)
-        gold_fields = set(GoldAnnotation.__dataclass_fields__)
-        for item in raw["adjudications"]:
-            if not isinstance(item, Mapping) or set(item) != adjudication_fields:
-                raise ContractValidationError(
-                    "schema 3.0.0 adjudications require every evidence-binding field"
-                )
-        for item in raw["gold_annotations"]:
-            if not isinstance(item, Mapping) or set(item) != gold_fields:
-                raise ContractValidationError(
-                    "schema 3.0.0 gold records require every evidence-binding field"
-                )
+        for name, values, expected in (
+            ("assignments", raw["assignments"], set(AnnotationAssignment.__dataclass_fields__)),
+            ("annotations", raw["annotations"], set(AnnotationRecord.__dataclass_fields__)),
+            ("adjudications", raw["adjudications"], set(AdjudicationRecord.__dataclass_fields__)),
+            ("gold records", raw["gold_annotations"], set(GoldAnnotation.__dataclass_fields__)),
+        ):
+            for item in values:
+                if not isinstance(item, Mapping) or set(item) != expected:
+                    raise ContractValidationError(
+                        f"schema 3.0.0 {name} require every evidence-binding field"
+                    )
+    legacy = raw["schema_version"] != EVIDENCE_BOUND_ANNOTATION_SCHEMA_VERSION
     return AnnotationBundle(
         schema_version=raw["schema_version"],
         bundle_id=raw["bundle_id"],
@@ -3517,11 +3590,18 @@ def annotation_bundle_from_dict(data: Any) -> AnnotationBundle:
             raw["lifecycle_class"], LifecycleClass, "lifecycle_class"
         ),
         assignments=tuple(_assignment_from_dict(item) for item in raw["assignments"]),
-        annotations=tuple(_annotation_from_dict(item) for item in raw["annotations"]),
-        adjudications=tuple(
-            _adjudication_from_dict(item) for item in raw["adjudications"]
+        annotations=tuple(
+            _annotation_from_dict(item, allow_legacy_defaults=legacy)
+            for item in raw["annotations"]
         ),
-        gold_annotations=tuple(_gold_from_dict(item) for item in raw["gold_annotations"]),
+        adjudications=tuple(
+            _adjudication_from_dict(item, allow_legacy_defaults=legacy)
+            for item in raw["adjudications"]
+        ),
+        gold_annotations=tuple(
+            _gold_from_dict(item, allow_legacy_defaults=legacy)
+            for item in raw["gold_annotations"]
+        ),
     )
 
 
@@ -3551,8 +3631,11 @@ def split_policy_from_dict(data: Any) -> DatasetSplitPolicy:
         if data.get("policy_version") in ("1.0.0", "2.0.0"):
             data.setdefault("previous_policy_version", None)
             data.setdefault("changed_assignment_record_ids", [])
+            data.setdefault("previous_policy_sha256", None)
+            data.setdefault("previous_policy_semantic_sha256", None)
+            data.setdefault("prior_verified_state_sha256", None)
     raw = _strict(data, DatasetSplitPolicy)
-    return DatasetSplitPolicy(
+    policy = DatasetSplitPolicy(
         policy_version=raw["policy_version"],
         allowed_lifecycle_classes=tuple(
             _enum(item, LifecycleClass, "allowed_lifecycle_classes")
@@ -3598,11 +3681,37 @@ def split_policy_from_dict(data: Any) -> DatasetSplitPolicy:
             "changed_assignment_record_ids",
             allow_empty=True,
         ),
+        previous_policy_sha256=raw["previous_policy_sha256"],
+        previous_policy_semantic_sha256=raw[
+            "previous_policy_semantic_sha256"
+        ],
+        prior_verified_state_sha256=raw["prior_verified_state_sha256"],
     )
+    if (
+        policy.deterministic_algorithm_version == "2.0.0"
+        and any(item.protected_holdout for item in policy.split_allocations)
+    ):
+        if policy.balancing_fields != REQUIRED_PROTECTED_BALANCING_FIELDS:
+            raise ContractValidationError(
+                "protected split policy is missing the mandatory balancing profile"
+            )
+        if policy.grouping_fields != REQUIRED_PROTECTED_GROUPING_FIELDS:
+            raise ContractValidationError(
+                "protected split policy is missing the mandatory grouping profile"
+            )
+    return policy
 
 
-def split_assignment_from_dict(data: Any) -> DatasetSplitAssignment:
-    if isinstance(data, Mapping):
+def split_assignment_from_dict(
+    data: Any,
+    *,
+    schema_version: str = SCHEMA_VERSION,
+) -> DatasetSplitAssignment:
+    if (
+        schema_version
+        in (SCHEMA_VERSION, HARDENED_GOVERNANCE_SCHEMA_VERSION)
+        and isinstance(data, Mapping)
+    ):
         data = dict(data)
         data.setdefault("previous_assignment_digest", None)
         data.setdefault("amendment_reason", None)
@@ -3752,6 +3861,7 @@ def preregistration_snapshot_from_dict(data: Any) -> PreregistrationSnapshot:
         protocol_version=raw["protocol_version"],
         protocol_reference=raw["protocol_reference"],
         protocol_sha256=raw["protocol_sha256"],
+        protocol_semantic_sha256=raw["protocol_semantic_sha256"],
         dataset_policy_version=raw["dataset_policy_version"],
         dataset_policy_hashes=_strings(
             raw["dataset_policy_hashes"], "dataset_policy_hashes"
@@ -3921,7 +4031,11 @@ def load_split_assignments(path: Path) -> Tuple[DatasetSplitAssignment, ...]:
     if not isinstance(data["assignments"], list):
         raise ContractValidationError("assignments must be an array")
     assignments = tuple(
-        split_assignment_from_dict(item) for item in data["assignments"]
+        split_assignment_from_dict(
+            item,
+            schema_version=data["schema_version"],
+        )
+        for item in data["assignments"]
     )
     _unique([item.record_id for item in assignments], "split assignment record IDs")
     return assignments

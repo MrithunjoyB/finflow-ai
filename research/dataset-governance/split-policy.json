@@ -58,5 +58,8 @@
   "amendment_timestamp": null,
   "previous_assignment_sha256": null,
   "previous_policy_version": null,
-  "changed_assignment_record_ids": []
+  "changed_assignment_record_ids": [],
+  "previous_policy_sha256": null,
+  "previous_policy_semantic_sha256": null,
+  "prior_verified_state_sha256": null
 }
