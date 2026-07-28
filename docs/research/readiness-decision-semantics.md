@@ -19,12 +19,12 @@ Earlier categories dominate later ones. A hash mismatch is never softened to
 failure. Every decision, including failure decisions, has a digest binding the
 manifest, target semantics, hashes, validator, and runtime code identity.
 
-Phase 1D-A.2 implements this as a global reducer over typed findings, not as
-first-exception classification. The stable ordering key is severity, code,
-artefact name, then message. Invalid present evidence outranks missing
-evidence and not-ready governance conditions; missing evidence outranks
-ordinary not-ready conditions. Dominated findings remain in `findings` and,
-when independently discovered during preflight, remain visible in blocking
-reasons. A loaded report is rejected if its declared decision does not equal
-the reduction of its findings or if a claimed `ready` report retains a
-blocker.
+Phase 1D-A.3 completes this as a global reducer over typed findings, not as
+first-exception classification. Every present artefact is strictly parsed and
+every dependency-safe semantic and cross-binding check runs before reduction.
+The stable ordering key is severity, code, artefact name, then message. Invalid
+present evidence outranks missing evidence and not-ready governance
+conditions; missing evidence outranks ordinary not-ready conditions. Dominated
+findings remain in `findings` and in blocking reasons. A loaded report is
+rejected if its declared decision does not equal the reduction of its findings
+or if a claimed `ready` report retains a blocker.

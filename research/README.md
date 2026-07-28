@@ -13,10 +13,14 @@ pre-acquisition and makes no research-result claim.
 
 Phase 1D-A.2 seals that context with factory attestation and deep immutability,
 pins complete protocol/split semantics, enforces causal evidence order,
-machine-readable processing rights, authenticated prior state, strict
-schema-3 inputs, global finding reduction, and transitive local source
-provenance. Protocol `0.1.0` remains unchanged and draft; no real data,
-provider call, variant execution, or result was added.
+machine-readable processing rights, captured prior-state claims, strict
+schema-3 inputs, typed findings, and transitive local source provenance.
+
+Phase 1D-A.3 re-evaluates actual prior artefact bytes before issuing a sealed
+reassignment proof, completes dependency-safe global finding reduction, and
+adds literal dynamic-import provenance with fail-closed unresolved names.
+Protocol `0.1.0` remains unchanged and draft; no real data, provider call,
+variant execution, or result was added.
 
 Phase 1A establishes research definitions and future runtime contracts without
 changing the audited prototype pipeline.

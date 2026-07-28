@@ -42,3 +42,12 @@ canonical protocol now has a pinned complete semantic digest. The
 preregistration candidate advances to `1.2.0` only to bind that digest and
 refresh the split-policy byte hash. It remains
 `preregistration_candidate`. No real data or result was introduced.
+
+Phase 1D-A.3 is recorded in
+`research/dataset-governance/amendments/phase1d-a3-prior-authority-readiness.json`.
+Manifest and report schemas remain `3.0.0`; the unkeyed prior-state
+attestation remains a schema-`1.0.0` claim rather than authority. A new
+simulation-only split profile `3.0.2` governs protected reassignment from an
+actually re-evaluated `3.0.1` prior state and requires the evaluator-issued
+sealed proof. Protocol `0.1.0` and preregistration status remain unchanged; no
+real data or result was introduced.

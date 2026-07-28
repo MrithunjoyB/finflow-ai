@@ -512,7 +512,7 @@ def test_missing_evidence_outranks_not_ready_but_preserves_both(
 
     report = evaluate_freeze_readiness(manifest_path)
 
-    assert report.readiness_decision == "incomplete"
+    assert report.readiness_decision == "invalid"
     assert any("agreement" in item.lower() for item in report.blocking_reasons)
     assert any("prohibit" in item.lower() for item in report.blocking_reasons)
 
@@ -553,7 +553,7 @@ def test_self_generated_prior_plan_without_verified_state_is_rejected():
         )
 
 
-def test_typed_prior_state_allows_authenticated_protected_reassignment():
+def test_typed_prior_state_cannot_replace_evaluator_issued_proof():
     registry_path = READY / "registry.json"
     policy_path = READY / "split-policy.json"
     field_registry_path = GOVERNANCE / "split-field-registry.json"
@@ -624,18 +624,15 @@ def test_typed_prior_state_allows_authenticated_protected_reassignment():
         changed_assignment_record_ids=("phase1d-a-ready-001",),
     )
 
-    current, _ = plan_split(
-        registry,
-        replacement,
-        previous_assignments=previous,
-        prior_verified_state=prior_state,
-        prior_verified_state_artifact_sha256=prior_state_sha256,
-        target_use="governance_freeze_simulation",
-    )
-
-    assert current[0].assigned_split == "fixture_replacement"
-    assert current[0].previous_assignment_digest == previous[0].assignment_digest
-    assert current[0].amendment_id == "fixture-protected-replacement"
+    with pytest.raises(ContractValidationError, match="evaluator-issued"):
+        plan_split(
+            registry,
+            replacement,
+            previous_assignments=previous,
+            prior_verified_state=prior_state,
+            prior_verified_state_artifact_sha256=prior_state_sha256,
+            target_use="governance_freeze_simulation",
+        )
 
 
 def test_provider_backed_benchmark_requires_provider_processing_permission():

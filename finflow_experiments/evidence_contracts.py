@@ -81,6 +81,17 @@ PHASE1D_A2_AMENDMENT_NEW_VERSIONS = {
     "prior_verified_state": "1.0.0",
     "protocol_semantics": "0.1.0-pinned",
 }
+PHASE1D_A3_AMENDMENT_PREVIOUS_VERSIONS = {
+    **PHASE1D_A2_AMENDMENT_NEW_VERSIONS,
+}
+PHASE1D_A3_AMENDMENT_NEW_VERSIONS = {
+    **PHASE1D_A2_AMENDMENT_NEW_VERSIONS,
+    "split_policy": (
+        "3.0.0-benchmark_3.0.1-simulation-prior_"
+        "and_3.0.2-simulation-reassignment"
+    ),
+    "prior_verified_state": "1.0.0-claim_plus_evaluator-issued-proof",
+}
 EXECUTION_MODES = ("local_only", "provider_backed")
 SPLIT_SEMANTIC_CONTRACT_VERSION = "1.0.0"
 SUPPORTED_SPLIT_POLICY_SEMANTICS = {
@@ -92,6 +103,9 @@ SUPPORTED_SPLIT_POLICY_SEMANTICS = {
     ),
     ("3.0.1", "synthetic_simulation"): (
         "0c522fb922ddfd1d9573d3276639f5f62854712ebba87a2c7daf6fa1b1a4e258"
+    ),
+    ("3.0.2", "synthetic_simulation"): (
+        "5d080ac0e5714838d6c97e73b11ce5e3ecb47d1ef44a16a323084b8f8620aa1e"
     ),
 }
 
@@ -158,7 +172,13 @@ def split_policy_semantic_sha256(
                 "resolved_non_placeholder_identity_required"
             ),
             "protected_reassignment_rule": (
-                "new_policy_version_and_verified_prior_state_attestation"
+                (
+                    "new_policy_version_and_evaluator_issued_prior_state_proof"
+                    if policy.policy_version == "3.0.2"
+                    else (
+                        "new_policy_version_and_verified_prior_state_attestation"
+                    )
+                )
             ),
             "leakage_grouping_identity": (
                 "all_declared_grouping_fields_including_underlying_record"
@@ -1153,6 +1173,10 @@ def governance_amendment_from_dict(data: Any) -> GovernanceAmendment:
         "phase1d-a2-sealed-evidence-graph": (
             PHASE1D_A2_AMENDMENT_PREVIOUS_VERSIONS,
             PHASE1D_A2_AMENDMENT_NEW_VERSIONS,
+        ),
+        "phase1d-a3-prior-authority-readiness": (
+            PHASE1D_A3_AMENDMENT_PREVIOUS_VERSIONS,
+            PHASE1D_A3_AMENDMENT_NEW_VERSIONS,
         ),
     }
     expected_versions = supported_versions.get(raw["amendment_id"])

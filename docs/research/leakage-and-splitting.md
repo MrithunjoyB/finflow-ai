@@ -79,15 +79,20 @@ protected boundary. Underlying identity participates in assignment
 recomputation, assignment digest, persisted leakage identity, coverage, and
 the required leakage dimensions.
 
-A prior assignment file is not authority by itself. Protected reassignment
-requires a schema-`1.0.0` `PriorVerifiedStateAttestation` binding dataset and
-version, exact target use and IDs, registry byte and semantic identities,
-prior split-policy byte and semantic identities, field registry, assignment
-set, prior manifest, prior ready-report digest, runtime commit/source identity,
-evaluation time, and its own non-circular digest. Readiness also checks the
-captured prior manifest/report graph and causal order. Another dataset/use,
-partial coverage, a non-ready report, unsupported attestation version,
-self-attestation, or any mismatched prior identity is invalid.
+A prior assignment, supplied report, manifest, attestation, or unkeyed digest is
+not authority by itself. Protected reassignment re-reads and re-evaluates the
+actual prior manifest graph. Only a recomputed `ready` decision issues the
+sealed proof accepted by direct split planning. That proof binds dataset and
+version, lifecycle/mode, execution mode, exact target use and IDs, registry
+bytes and semantics, prior split-policy bytes and semantics, field-registry
+bytes and semantics, exact assignments, prior manifest, recomputed readiness
+digest, runtime provenance, and evaluation time. Another state, a non-ready
+state, missing or substituted inner bytes, a copied/reconstructed proof, a
+manifest cycle, or a chain deeper than eight links is invalid.
+
+The simulation-only `3.0.2` split profile is reserved for a protected
+reassignment whose executable allocation changes from the verified `3.0.1`
+prior profile. Its semantic identity pins the evaluator-issued-proof rule.
 
 Persisted leakage uses a strict typed contract and must equal full
 recomputation: outcome, qualification, counts, coverage, every dimension,

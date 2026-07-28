@@ -1,0 +1,51 @@
+{
+  "amendment_id": "phase1d-a3-prior-authority-readiness",
+  "amendment_version": "1.0.0",
+  "status": "implemented_pre_acquisition",
+  "recorded_at": "2026-07-28T00:00:00+00:00",
+  "previous_versions": {
+    "governance_schema": "3.0.0",
+    "lifecycle_policy": "3.0.0",
+    "privacy_policy": "3.0.0",
+    "licence_policy": "3.0.0",
+    "annotation_schema": "3.0.0",
+    "split_policy": "3.0.0-benchmark_and_3.0.1-simulation",
+    "split_field_registry": "3.0.0",
+    "freeze_manifest": "3.0.0",
+    "readiness_report": "3.0.0",
+    "processing_rights": "1.0.0",
+    "prior_verified_state": "1.0.0",
+    "protocol_semantics": "0.1.0-pinned"
+  },
+  "new_versions": {
+    "governance_schema": "3.0.0",
+    "lifecycle_policy": "3.0.0",
+    "privacy_policy": "3.0.0",
+    "licence_policy": "3.0.0",
+    "annotation_schema": "3.0.0",
+    "split_policy": "3.0.0-benchmark_3.0.1-simulation-prior_and_3.0.2-simulation-reassignment",
+    "split_field_registry": "3.0.0",
+    "freeze_manifest": "3.0.0",
+    "readiness_report": "3.0.0",
+    "processing_rights": "1.0.0",
+    "prior_verified_state": "1.0.0-claim_plus_evaluator-issued-proof",
+    "protocol_semantics": "0.1.0-pinned"
+  },
+  "changed_invariants": [
+    "protected reassignment re-evaluates actual prior manifest and artefact bytes",
+    "only an evaluator-issued sealed proof authorises direct split planning",
+    "prior manifest cycles and excessive historical depth are invalid",
+    "dependency-safe findings are collected before global decision reduction",
+    "literal dynamic local imports are included in runtime provenance",
+    "constructed or unresolved dynamic imports fail closed"
+  ],
+  "reason": "The independent Phase 1D-A.2 audit reproduced self-forgeable prior evidence, incomplete global reduction, and unresolved dynamic-import provenance bypasses.",
+  "compatibility_impact": "Manifest and readiness-report schemas remain 3.0.0. Existing 3.0.0 benchmark and 3.0.1 synthetic prior profiles retain their semantic identities; a protected synthetic reassignment uses the new 3.0.2 semantic profile and an evaluator-issued proof.",
+  "migrated_fixtures": [
+    "tests/test_phase1d_a3_regressions.py disposable reassignment graphs"
+  ],
+  "protocol_impact": "Research protocol 0.1.0 remains unchanged and draft_pre_registration.",
+  "preregistration_impact": "The preregistration candidate remains unchanged; no external registration or result claim was added.",
+  "real_data_admitted": false,
+  "research_results_added": false
+}

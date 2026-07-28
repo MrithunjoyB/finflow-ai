@@ -38,11 +38,12 @@ def test_complete_synthetic_artifact_graph_is_ready_and_deterministic(monkeypatc
     assert first.coverage["verified_artifact_count"] == 19
 
 
-def test_missing_artifact_returns_incomplete(tmp_path):
+def test_missing_artifact_returns_incomplete(tmp_path, monkeypatch):
     payload = _absolute_manifest()
     payload["artifacts"].pop("agreement_report")
     manifest = tmp_path / "missing.json"
     manifest.write_text(json.dumps(payload), encoding="utf-8")
+    assume_manifest_code_provenance(monkeypatch, manifest)
 
     report = evaluate_freeze_readiness(manifest)
 
@@ -89,7 +90,7 @@ def test_failed_global_invariant_returns_not_ready(tmp_path):
 
     report = evaluate_freeze_readiness(manifest)
 
-    assert report.readiness_decision == "not_ready"
+    assert report.readiness_decision == "invalid"
     assert any("complete the workflow" in item for item in report.blocking_reasons)
 
 

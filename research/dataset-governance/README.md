@@ -4,8 +4,10 @@ Current evidence-bound governance semantics are version `3.0.0`; the bounded
 correction is recorded in
 `amendments/phase1d-a1-evidence-binding.json`; Phase 1D-A.2 sealed-graph
 corrections are recorded in
-`amendments/phase1d-a2-sealed-evidence-graph.json`. The transition from Phase 1C
-remains recorded in `amendments/phase1d-a-governance-hardening.json`. Version `1.0.0` development
+`amendments/phase1d-a2-sealed-evidence-graph.json`; Phase 1D-A.3 prior-authority,
+global-reducer, and dynamic-provenance corrections are recorded in
+`amendments/phase1d-a3-prior-authority-readiness.json`. The transition from
+Phase 1C remains recorded in `amendments/phase1d-a-governance-hardening.json`. Version `1.0.0` development
 artefacts remain historical evidence but cannot satisfy protected freeze
 readiness.
 

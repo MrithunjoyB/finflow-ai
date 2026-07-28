@@ -2,6 +2,9 @@ import hashlib
 import json
 from pathlib import Path
 
+from finflow_experiments.evidence_contracts import (
+    governance_amendment_from_dict,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 GOVERNANCE = ROOT / "research" / "dataset-governance"
@@ -83,3 +86,22 @@ def test_preregistration_hashes_reference_hardened_policies():
     assert preregistration["split_policy_sha256"] == hashlib.sha256(
         (GOVERNANCE / "split-policy.json").read_bytes()
     ).hexdigest()
+
+
+def test_phase1d_a3_amendment_versions_prior_authority_change():
+    amendment = load(
+        GOVERNANCE
+        / "amendments"
+        / "phase1d-a3-prior-authority-readiness.json"
+    )
+
+    parsed = governance_amendment_from_dict(amendment)
+
+    assert parsed.amendment_id == "phase1d-a3-prior-authority-readiness"
+    assert parsed.previous_versions["prior_verified_state"] == "1.0.0"
+    assert "evaluator-issued-proof" in parsed.new_versions[
+        "prior_verified_state"
+    ]
+    assert "3.0.2" in parsed.new_versions["split_policy"]
+    assert parsed.real_data_admitted is False
+    assert parsed.research_results_added is False

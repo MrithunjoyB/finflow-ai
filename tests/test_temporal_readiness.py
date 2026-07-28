@@ -30,7 +30,7 @@ def test_future_privacy_evidence_cannot_support_readiness(tmp_path: Path):
         bundle / "freeze-readiness-manifest.json"
     )
 
-    assert report.readiness_decision == "not_ready"
+    assert report.readiness_decision == "invalid"
     assert any("future" in reason.lower() for reason in report.blocking_reasons)
 
 
@@ -97,7 +97,7 @@ def test_future_amendment_cannot_support_readiness(tmp_path: Path):
         bundle / "freeze-readiness-manifest.json"
     )
 
-    assert report.readiness_decision == "not_ready"
+    assert report.readiness_decision == "invalid"
     assert any(
         "amendment" in reason.lower() and "future" in reason.lower()
         for reason in report.blocking_reasons

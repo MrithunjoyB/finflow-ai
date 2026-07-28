@@ -1,3 +1,4 @@
+import hashlib
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,13 +15,18 @@ from finflow_experiments.splits import plan_split
 
 from phase1d_a1_helpers import (
     READY,
+    assume_manifest_code_provenance,
+    bind_artifact,
     copied_ready_bundle,
     mutate_artifact,
+    read_json,
+    write_json,
 )
 
 
 def test_readiness_requires_prior_artifact_for_declared_replacement(
     tmp_path: Path,
+    monkeypatch,
 ):
     bundle = copied_ready_bundle(tmp_path)
 
@@ -42,7 +48,25 @@ def test_readiness_requires_prior_artifact_for_declared_replacement(
             }
         )
 
-    mutate_artifact(bundle, "split_policy", declare_replacement)
+    policy_path = mutate_artifact(
+        bundle,
+        "split_policy",
+        declare_replacement,
+    )
+    manifest = read_json(bundle / "freeze-readiness-manifest.json")
+    preregistration_path = Path(
+        manifest["artifacts"]["preregistration"]["path"]
+    )
+    preregistration = read_json(preregistration_path)
+    preregistration["split_policy_sha256"] = hashlib.sha256(
+        policy_path.read_bytes()
+    ).hexdigest()
+    write_json(preregistration_path, preregistration)
+    bind_artifact(bundle, "preregistration", preregistration_path)
+    assume_manifest_code_provenance(
+        monkeypatch,
+        bundle / "freeze-readiness-manifest.json",
+    )
     report = evaluate_freeze_readiness(
         bundle / "freeze-readiness-manifest.json"
     )

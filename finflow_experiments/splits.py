@@ -5,10 +5,11 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter, defaultdict
-from dataclasses import fields
+from dataclasses import dataclass, fields
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
+from weakref import WeakKeyDictionary
 
 from finflow_core.contracts import ContractValidationError
 from finflow_core.dataset_contracts import (
@@ -44,6 +45,80 @@ UNRESOLVED_IDENTITY_VALUES = {
     "pending",
     "tbd",
 }
+
+
+@dataclass(frozen=True, eq=False)
+class _PriorVerifiedStateProof:
+    dataset_id: str
+    dataset_version: str
+    target_lifecycle: str
+    target_mode: str
+    target_use: str
+    execution_mode: str
+    target_record_ids: Tuple[str, ...]
+    registry_sha256: str
+    registry_semantic_sha256: str
+    split_policy_version: str
+    split_policy_sha256: str
+    split_policy_semantic_sha256: str
+    field_registry_version: str
+    field_registry_sha256: str
+    field_registry_semantic_sha256: str
+    assignment_artifact_sha256: str
+    assignment_set_sha256: str
+    manifest_sha256: str
+    readiness_digest: str
+    evaluation_timestamp: str
+    runtime_commit_sha: str
+    runtime_source_sha256: str
+    runtime_source_files: Tuple[str, ...]
+    claim_artifact_sha256: str
+
+
+_ISSUED_PRIOR_STATE_PROOFS: "WeakKeyDictionary[_PriorVerifiedStateProof, str]" = (
+    WeakKeyDictionary()
+)
+
+
+def _prior_proof_identity(proof: _PriorVerifiedStateProof) -> str:
+    payload = {
+        definition.name: dataset_contract_to_dict(
+            getattr(proof, definition.name)
+        )
+        for definition in fields(proof)
+    }
+    return hashlib.sha256(
+        json.dumps(
+            payload,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+    ).hexdigest()
+
+
+def _issue_prior_verified_state_proof(
+    **bindings: Any,
+) -> _PriorVerifiedStateProof:
+    """Issue an out-of-object capability after evaluator-owned verification."""
+    proof = _PriorVerifiedStateProof(**bindings)
+    _ISSUED_PRIOR_STATE_PROOFS[proof] = _prior_proof_identity(proof)
+    return proof
+
+
+def _require_prior_verified_state_proof(
+    proof: Any,
+) -> _PriorVerifiedStateProof:
+    if (
+        type(proof) is not _PriorVerifiedStateProof
+        or _ISSUED_PRIOR_STATE_PROOFS.get(proof)
+        != _prior_proof_identity(proof)
+    ):
+        raise ContractValidationError(
+            "protected reassignment requires an evaluator-issued prior "
+            "verified-state proof"
+        )
+    return proof
 
 _GROUP_REASON_BY_FIELD = {
     "document_fingerprint": "exact_document_hash",
@@ -378,6 +453,9 @@ def plan_split(
     prior_verified_state: Optional[Any] = None,
     prior_verified_state_artifact_sha256: Optional[str] = None,
     target_use: Optional[str] = None,
+    execution_mode: Optional[str] = None,
+    registry_artifact_sha256: Optional[str] = None,
+    field_registry_artifact_sha256: Optional[str] = None,
 ) -> Tuple[Tuple[DatasetSplitAssignment, ...], dict]:
     if policy.deterministic_algorithm_version not in (
         LEGACY_ALGORITHM_VERSION,
@@ -539,28 +617,11 @@ def plan_split(
             raise ContractValidationError(
                 "split policy previous assignment hash does not match supplied artefact"
             )
-        from .evidence_contracts import (
-            PriorVerifiedStateAttestation,
-            canonical_sha256,
-            prior_verified_state_from_dict,
-        )
+        from .evidence_contracts import canonical_sha256
 
-        if type(prior_verified_state) is not PriorVerifiedStateAttestation:
-            raise ContractValidationError(
-                "protected reassignment requires a prior verified-state attestation"
-            )
-        reparsed_prior_state = prior_verified_state_from_dict(
-            {
-                definition.name: dataset_contract_to_dict(
-                    getattr(prior_verified_state, definition.name)
-                )
-                for definition in fields(prior_verified_state)
-            }
+        prior_proof = _require_prior_verified_state_proof(
+            prior_verified_state
         )
-        if reparsed_prior_state != prior_verified_state:
-            raise ContractValidationError(
-                "protected reassignment prior verified-state object is invalid"
-            )
         if (
             not isinstance(prior_verified_state_artifact_sha256, str)
             or len(prior_verified_state_artifact_sha256) != 64
@@ -570,6 +631,8 @@ def plan_split(
             )
             or prior_verified_state_artifact_sha256
             != policy.prior_verified_state_sha256
+            or prior_verified_state_artifact_sha256
+            != prior_proof.claim_artifact_sha256
         ):
             raise ContractValidationError(
                 "protected reassignment requires the exact prior "
@@ -579,29 +642,36 @@ def plan_split(
             raise ContractValidationError(
                 "protected reassignment requires the exact target use"
             )
+        if not isinstance(execution_mode, str) or not execution_mode.strip():
+            raise ContractValidationError(
+                "protected reassignment requires the exact execution mode"
+            )
         if (
-            prior_verified_state.dataset_id != registry.dataset_name
-            or prior_verified_state.dataset_version != registry.dataset_version
-            or prior_verified_state.target_use != target_use
-            or prior_verified_state.registry_semantic_sha256
+            prior_proof.dataset_id != registry.dataset_name
+            or prior_proof.dataset_version != registry.dataset_version
+            or prior_proof.target_use != target_use
+            or prior_proof.execution_mode != execution_mode
+            or prior_proof.registry_semantic_sha256
             != canonical_sha256(registry)
-            or prior_verified_state.target_record_ids
+            or prior_proof.registry_sha256 != registry_artifact_sha256
+            or prior_proof.field_registry_sha256
+            != field_registry_artifact_sha256
+            or prior_proof.target_record_ids
             != tuple(sorted(allowed_ids))
-            or prior_verified_state.assignment_set_sha256
+            or prior_proof.assignment_set_sha256
             != assignment_set_digest(previous_assignments)
-            or prior_verified_state.split_policy_version
+            or prior_proof.split_policy_version
             != policy.previous_policy_version
-            or prior_verified_state.split_policy_sha256
+            or prior_proof.split_policy_sha256
             != policy.previous_policy_sha256
-            or prior_verified_state.split_policy_semantic_sha256
+            or prior_proof.split_policy_semantic_sha256
             != policy.previous_policy_semantic_sha256
-            or prior_verified_state.field_registry_version
+            or prior_proof.field_registry_version
             != policy.field_registry_version
-            or prior_verified_state.readiness_decision != "ready"
         ):
             raise ContractValidationError(
-                "prior verified-state attestation does not bind the supplied "
-                "dataset, target coverage, policy, and assignments"
+                "evaluator-issued prior-state proof does not bind the supplied "
+                "dataset, target coverage, policy, assignments, and artefact bytes"
             )
     previous_by_record = {
         item.record_id: item for item in previous_assignments

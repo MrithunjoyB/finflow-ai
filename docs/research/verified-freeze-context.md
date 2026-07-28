@@ -35,6 +35,12 @@ The context binds:
   transitively imported repository-local helpers, relevant-worktree state,
   exact path-and-byte source manifest digest, and validator version.
 
+The runtime closure includes static imports plus literal local dynamic imports
+through `importlib.import_module` (including statically resolved aliases) and
+`__import__`. Constructed or otherwise unresolved dynamic module names fail
+closed. Discovery is AST-only: it does not execute imports, and it does not
+claim support for arbitrary runtime-generated names.
+
 The code commit is deliberately the latest commit touching `finflow_core/` or
 `finflow_experiments/`, rather than repository `HEAD`: a manifest cannot embed
 the SHA of the commit that contains that same manifest. Clean-tree validation

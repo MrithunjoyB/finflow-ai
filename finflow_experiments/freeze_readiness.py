@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import importlib.machinery
 import json
 import subprocess
+import sys
+import sysconfig
 from dataclasses import dataclass, fields
 from datetime import datetime
 from pathlib import Path
@@ -73,7 +76,11 @@ from .leakage import (
     TOKEN_SHINGLE_SIZE,
     audit_leakage,
 )
-from .splits import plan_split
+from .splits import (
+    _PriorVerifiedStateProof,
+    _issue_prior_verified_state_proof,
+    plan_split,
+)
 from .protocol_contracts import (
     protocol_from_dict,
     validate_preregistration_protocol_alignment,
@@ -124,6 +131,7 @@ REQUIRED_LEAKAGE_DIMENSIONS = {
     "underlying_record",
 }
 LOAD_BEARING_DIRECTORIES = ("finflow_core", "finflow_experiments")
+MAX_PRIOR_VERIFICATION_DEPTH = 8
 
 
 class _NotReady(ContractValidationError):
@@ -245,6 +253,12 @@ class _RuntimeCodeIdentity:
     source_tree_sha256: Optional[str]
     source_files: Tuple[str, ...] = ()
     provenance_errors: Tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class _ImportedModules:
+    names: Tuple[str, ...]
+    dynamic_names: Tuple[str, ...]
 
 
 @dataclass(frozen=True, eq=False)
@@ -370,7 +384,7 @@ def _local_module_paths(
 def _imported_module_names(
     repository_root: Path,
     path: Path,
-) -> Tuple[str, ...]:
+) -> _ImportedModules:
     try:
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     except (OSError, UnicodeError, SyntaxError) as exc:
@@ -384,10 +398,116 @@ def _imported_module_names(
         else current_module.rpartition(".")[0]
     )
     names = set()
+    dynamic_names = set()
+    importlib_aliases = set()
+    import_module_aliases = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "importlib":
+                    importlib_aliases.add(alias.asname or alias.name)
+        elif isinstance(node, ast.ImportFrom) and node.module == "importlib":
+            for alias in node.names:
+                if alias.name == "import_module":
+                    import_module_aliases.add(alias.asname or alias.name)
+
+    def literal_module_name(
+        call: ast.Call,
+        *,
+        import_module_call: bool,
+    ) -> str:
+        if not call.args or not (
+            isinstance(call.args[0], ast.Constant)
+            and isinstance(call.args[0].value, str)
+        ):
+            raise ContractValidationError(
+                "runtime provenance found an unresolved constructed dynamic import "
+                f"in {path.relative_to(repository_root)}"
+            )
+        name = call.args[0].value
+        level = 0
+        package = current_package
+        if import_module_call:
+            package_node = call.args[1] if len(call.args) > 1 else None
+            for keyword in call.keywords:
+                if keyword.arg == "package":
+                    package_node = keyword.value
+            if name.startswith("."):
+                if not (
+                    isinstance(package_node, ast.Constant)
+                    and isinstance(package_node.value, str)
+                    and package_node.value
+                ):
+                    raise ContractValidationError(
+                        "runtime provenance found an unresolved relative dynamic "
+                        f"import in {path.relative_to(repository_root)}"
+                    )
+                package = package_node.value
+                level = len(name) - len(name.lstrip("."))
+                name = name[level:]
+        else:
+            level_node = call.args[4] if len(call.args) > 4 else None
+            for keyword in call.keywords:
+                if keyword.arg == "level":
+                    level_node = keyword.value
+            if level_node is not None:
+                if not (
+                    isinstance(level_node, ast.Constant)
+                    and isinstance(level_node.value, int)
+                    and not isinstance(level_node.value, bool)
+                    and level_node.value >= 0
+                ):
+                    raise ContractValidationError(
+                        "runtime provenance found an unresolved __import__ level "
+                        f"in {path.relative_to(repository_root)}"
+                    )
+                level = level_node.value
+        if level:
+            parts = package.split(".") if package else []
+            trim = level - 1
+            if trim > len(parts):
+                raise ContractValidationError(
+                    "runtime provenance found an invalid relative dynamic import"
+                )
+            base = parts[: len(parts) - trim] if trim else parts
+            if name:
+                base.extend(name.split("."))
+            name = ".".join(base)
+        parts = name.split(".")
+        if (
+            not name
+            or any(not part or not part.isidentifier() for part in parts)
+        ):
+            raise ContractValidationError(
+                "runtime provenance found an invalid dynamic module name"
+            )
+        return name
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             names.update(alias.name for alias in node.names)
             continue
+        if isinstance(node, ast.Call):
+            is_import_module = bool(
+                isinstance(node.func, ast.Attribute)
+                and node.func.attr == "import_module"
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id in importlib_aliases
+            ) or bool(
+                isinstance(node.func, ast.Name)
+                and node.func.id in import_module_aliases
+            )
+            is_dunder_import = (
+                isinstance(node.func, ast.Name)
+                and node.func.id == "__import__"
+            )
+            if is_import_module or is_dunder_import:
+                dynamic_name = literal_module_name(
+                    node,
+                    import_module_call=is_import_module,
+                )
+                names.add(dynamic_name)
+                dynamic_names.add(dynamic_name)
         if not isinstance(node, ast.ImportFrom):
             continue
         if node.level:
@@ -408,7 +528,55 @@ def _imported_module_names(
         for alias in node.names:
             if alias.name != "*":
                 names.add(".".join(part for part in (base, alias.name) if part))
-    return tuple(sorted(names))
+    return _ImportedModules(
+        names=tuple(sorted(names)),
+        dynamic_names=tuple(sorted(dynamic_names)),
+    )
+
+
+def _module_classification(
+    repository_root: Path,
+    module_name: str,
+    local_paths: Sequence[Path],
+) -> str:
+    if local_paths:
+        return "repository_local"
+    top_level = module_name.split(".", 1)[0]
+    if top_level in sys.builtin_module_names or top_level in getattr(
+        sys,
+        "stdlib_module_names",
+        (),
+    ):
+        return "standard_library"
+    namespace = repository_root / top_level
+    if namespace.exists() or namespace.is_symlink():
+        if namespace.is_symlink():
+            raise ContractValidationError(
+                "runtime provenance rejects symlinked local modules"
+            )
+        raise ContractValidationError(
+            "runtime provenance could not resolve repository-local dynamic "
+            f"import: {module_name}"
+        )
+    spec = importlib.machinery.PathFinder.find_spec(top_level)
+    if spec is not None and spec.origin in ("built-in", "frozen"):
+        return "standard_library"
+    if spec is not None and spec.origin:
+        try:
+            origin = Path(spec.origin).resolve()
+            stdlib = Path(sysconfig.get_path("stdlib")).resolve()
+            purelib = Path(sysconfig.get_path("purelib")).resolve()
+            platlib = Path(sysconfig.get_path("platlib")).resolve()
+            origin.relative_to(stdlib)
+        except (KeyError, TypeError, ValueError, OSError):
+            pass
+        else:
+            if not any(
+                origin == package_root or package_root in origin.parents
+                for package_root in (purelib, platlib)
+            ):
+                return "standard_library"
+    return "external_package"
 
 
 def _runtime_source_manifest(
@@ -434,11 +602,19 @@ def _runtime_source_manifest(
             if path in visited:
                 continue
             visited.add(path)
-            for module_name in _imported_module_names(repository_root, path):
-                for imported in _local_module_paths(
+            discovery = _imported_module_names(repository_root, path)
+            for module_name in discovery.names:
+                imported_paths = _local_module_paths(
                     repository_root,
                     module_name,
-                ):
+                )
+                if module_name in discovery.dynamic_names:
+                    _module_classification(
+                        repository_root,
+                        module_name,
+                        imported_paths,
+                    )
+                for imported in imported_paths:
                     if imported not in visited:
                         pending.append(imported)
         manifest = tuple(
@@ -1329,6 +1505,7 @@ def _parse_and_validate(
     manifest: Mapping[str, Any],
     snapshots: Dict[str, ArtifactSnapshot],
     runtime_code: _RuntimeCodeIdentity,
+    prior_proof: Optional[_PriorVerifiedStateProof],
 ) -> Tuple[_EvaluationState, Dict[str, Any], Sequence[str]]:
     evaluated_at = _parse_timestamp(
         manifest["evaluation_timestamp"], "evaluation_timestamp"
@@ -1682,7 +1859,6 @@ def _parse_and_validate(
     if split_artifact.generated_at > evaluated_at:
         raise _NotReady("split planning evidence is future-dated")
     previous_assignments = ()
-    prior_verified_state: Optional[PriorVerifiedStateAttestation] = None
     replacement_declared = split_policy.previous_assignment_sha256 is not None
     if replacement_declared:
         required_prior = {
@@ -1713,47 +1889,15 @@ def _parse_and_validate(
                 _raw(snapshots, "prior_split_assignments")
             ),
         )
-        prior_verified_state = _replace_parsed(
-            snapshots,
-            "prior_verified_state",
-            prior_verified_state_from_dict(
-                _raw(snapshots, "prior_verified_state")
-            ),
-        )
-        prior_manifest = _strict_manifest(
-            _raw(snapshots, "prior_freeze_manifest")
-        )
-        _replace_parsed(
-            snapshots,
-            "prior_freeze_manifest",
-            prior_manifest,
-        )
-        prior_report = _replace_parsed(
-            snapshots,
-            "prior_readiness_report",
-            readiness_report_from_dict(
-                _raw(snapshots, "prior_readiness_report")
-            ),
-        )
+        if prior_proof is None:
+            raise ContractValidationError(
+                "protected reassignment lacks an evaluator-issued prior-state proof"
+            )
+        prior_manifest = snapshots["prior_freeze_manifest"].parsed
         prior_manifest_timestamp = _parse_timestamp(
             prior_manifest["evaluation_timestamp"],
             "prior manifest evaluation_timestamp",
         )
-        prior_artifacts = prior_manifest["artifacts"]
-        for required_name in (
-            "governance_registry",
-            "split_policy",
-            "split_field_registry",
-            "split_assignments",
-        ):
-            entry = prior_artifacts.get(required_name)
-            if (
-                not isinstance(entry, Mapping)
-                or set(entry) != {"path", "sha256"}
-            ):
-                raise ContractValidationError(
-                    "prior freeze manifest lacks a required bound artifact"
-                )
         if (
             prior.dataset_id != split_artifact.dataset_id
             or prior.dataset_version != split_artifact.dataset_version
@@ -1769,102 +1913,51 @@ def _parse_and_validate(
         if (
             split_policy.prior_verified_state_sha256
             != snapshots["prior_verified_state"].sha256
-            or snapshots["prior_freeze_manifest"].sha256
-            == _sha256_bytes(manifest_payload)
             or split_policy.previous_policy_sha256
-            != prior_verified_state.split_policy_sha256
+            != prior_proof.split_policy_sha256
             or split_policy.previous_policy_semantic_sha256
-            != prior_verified_state.split_policy_semantic_sha256
-            or prior_verified_state.dataset_id != registry.dataset_name
-            or prior_verified_state.dataset_version != registry.dataset_version
-            or prior_verified_state.target_use != manifest["target_use"]
-            or prior_verified_state.target_record_ids != target_ids
-            or prior_verified_state.registry_sha256
+            != prior_proof.split_policy_semantic_sha256
+            or prior_proof.dataset_id != registry.dataset_name
+            or prior_proof.dataset_version != registry.dataset_version
+            or prior_proof.target_use != manifest["target_use"]
+            or prior_proof.execution_mode != manifest["execution_mode"]
+            or prior_proof.target_record_ids != target_ids
+            or prior_proof.registry_sha256
             != snapshots["governance_registry"].sha256
-            or prior_verified_state.registry_semantic_sha256
+            or prior_proof.registry_semantic_sha256
             != canonical_sha256(registry)
-            or prior_verified_state.field_registry_version
+            or prior_proof.field_registry_version
             != field_registry.registry_version
-            or prior_verified_state.field_registry_sha256
+            or prior_proof.field_registry_sha256
             != snapshots["split_field_registry"].sha256
-            or prior_verified_state.assignment_set_sha256
+            or prior_proof.assignment_set_sha256
             != prior.assignment_set_sha256
-            or prior_verified_state.manifest_sha256
+            or prior_proof.assignment_artifact_sha256
+            != snapshots["prior_split_assignments"].sha256
+            or prior_proof.manifest_sha256
             != snapshots["prior_freeze_manifest"].sha256
-            or prior_verified_state.readiness_report_digest
-            != prior_report.readiness_digest
-            or prior_verified_state.evaluated_at
+            or prior_proof.readiness_digest
+            != snapshots["prior_readiness_report"].parsed.readiness_digest
+            or _parse_timestamp(
+                prior_proof.evaluation_timestamp,
+                "prior proof evaluation_timestamp",
+            )
             != prior_manifest_timestamp
-            or prior_report.evaluation_timestamp
-            != prior_manifest["evaluation_timestamp"]
-            or prior_verified_state.runtime_commit_sha
-            != prior_report.code_commit_sha
-            or prior_verified_state.runtime_source_sha256
-            != prior_report.source_tree_sha256
-            or prior_report.readiness_decision != "ready"
-            or not prior_report.code_worktree_clean
-            or prior_report.target_dataset_id != registry.dataset_name
-            or prior_report.target_dataset_version != registry.dataset_version
-            or prior_report.target_use != manifest["target_use"]
-            or prior_report.target_record_ids != target_ids
-            or prior_report.target_lifecycle
-            != manifest["target_lifecycle"]
-            or prior_report.target_mode != manifest["target_mode"]
-            or prior_report.execution_mode != manifest["execution_mode"]
-            or prior_report.manifest_sha256
-            != snapshots["prior_freeze_manifest"].sha256
-            or prior_manifest["target_dataset_id"] != registry.dataset_name
-            or prior_manifest["target_dataset_version"]
-            != registry.dataset_version
-            or tuple(prior_manifest["target_record_ids"]) != target_ids
-            or prior_manifest["target_use"] != manifest["target_use"]
-            or prior_manifest["target_lifecycle"]
-            != manifest["target_lifecycle"]
-            or prior_manifest["target_mode"] != manifest["target_mode"]
-            or prior_manifest["execution_mode"]
-            != manifest["execution_mode"]
-            or prior_manifest["requested_card_mode"] != "frozen"
-            or prior_manifest["code_commit_sha"]
-            != prior_verified_state.runtime_commit_sha
-            or prior_manifest["load_bearing_source_sha256"]
-            != prior_verified_state.runtime_source_sha256
-            or prior_report.evaluated_artifact_hashes.get(
-                "split_assignments"
-            )
-            != snapshots["prior_split_assignments"].sha256
-            or prior_report.evaluated_artifact_hashes.get(
-                "governance_registry"
-            )
-            != snapshots["governance_registry"].sha256
-            or prior_report.evaluated_artifact_hashes.get(
-                "split_field_registry"
-            )
-            != snapshots["split_field_registry"].sha256
-            or prior_report.evaluated_artifact_hashes.get("split_policy")
-            != prior_verified_state.split_policy_sha256
-            or prior_artifacts["split_assignments"]["sha256"]
-            != snapshots["prior_split_assignments"].sha256
-            or prior_artifacts["governance_registry"]["sha256"]
-            != snapshots["governance_registry"].sha256
-            or prior_artifacts["split_field_registry"]["sha256"]
-            != snapshots["split_field_registry"].sha256
-            or prior_artifacts["split_policy"]["sha256"]
-            != prior_verified_state.split_policy_sha256
-            or prior_report.policy_references.get(
-                "split_policy_semantic_sha256"
-            )
-            != prior_verified_state.split_policy_semantic_sha256
         ):
             raise ContractValidationError(
-                "prior verified-state attestation does not authenticate the "
-                "prior ready evidence graph"
+                "evaluator-issued prior-state proof does not bind the current "
+                "reassignment graph"
             )
         if prior.generated_at > evaluated_at:
             raise _NotReady("prior assignment evidence is future-dated")
         if (
             prior.generated_at > amendment_timestamp
             or amendment_timestamp > split_artifact.generated_at
-            or prior_verified_state.evaluated_at > amendment_timestamp
+            or _parse_timestamp(
+                prior_proof.evaluation_timestamp,
+                "prior proof evaluation_timestamp",
+            )
+            > amendment_timestamp
             or prior_manifest_timestamp > amendment_timestamp
         ):
             raise ContractValidationError(
@@ -1879,13 +1972,18 @@ def _parse_and_validate(
         registry,
         split_policy,
         previous_assignments=previous_assignments,
-        prior_verified_state=prior_verified_state,
+        prior_verified_state=prior_proof,
         prior_verified_state_artifact_sha256=(
             snapshots["prior_verified_state"].sha256
-            if prior_verified_state is not None
+            if prior_proof is not None
             else None
         ),
         target_use=manifest["target_use"],
+        execution_mode=manifest["execution_mode"],
+        registry_artifact_sha256=snapshots["governance_registry"].sha256,
+        field_registry_artifact_sha256=snapshots[
+            "split_field_registry"
+        ].sha256,
     )
     if dataset_contract_to_dict(
         split_artifact.assignments
@@ -2095,7 +2193,15 @@ def _ordered_findings(
 ) -> Tuple[ReadinessFinding, ...]:
     return tuple(
         sorted(
-            findings,
+            {
+                (
+                    item.code,
+                    item.severity,
+                    item.message,
+                    item.artifact,
+                ): item
+                for item in findings
+            }.values(),
             key=lambda item: (
                 _FINDING_PRIORITY.get(item.severity, 4),
                 item.code,
@@ -2114,13 +2220,197 @@ def _reduce_findings(findings: Sequence[ReadinessFinding]) -> str:
     return "ready"
 
 
+def _verified_prior_state_proof(
+    *,
+    prior_manifest_path: Path,
+    claim_snapshot: ArtifactSnapshot,
+    supplied_report: FreezeReadinessReport,
+    repository_root: Path,
+    visited_manifest_sha256: frozenset,
+    verification_depth: int,
+) -> _PriorVerifiedStateProof:
+    prior_report, prior_state = _evaluate_internal(
+        prior_manifest_path,
+        repository_root=repository_root,
+        visited_manifest_sha256=visited_manifest_sha256,
+        verification_depth=verification_depth,
+    )
+    if prior_state is None or prior_report.readiness_decision != "ready":
+        details = "; ".join(prior_report.blocking_reasons) or (
+            "prior readiness evaluation did not reach ready"
+        )
+        raise ContractValidationError(
+            f"prior-state re-evaluation failed: {details}"
+        )
+    if supplied_report.to_dict() != prior_report.to_dict():
+        raise ContractValidationError(
+            "supplied prior readiness report does not equal recomputed readiness"
+        )
+    claim = claim_snapshot.parsed
+    if type(claim) is not PriorVerifiedStateAttestation:
+        raise ContractValidationError(
+            "prior verified-state claim is not strictly typed"
+        )
+    snapshots = prior_state.snapshots
+    required = {
+        "governance_registry",
+        "split_policy",
+        "split_field_registry",
+        "split_assignments",
+    }
+    if not required.issubset(snapshots):
+        raise ContractValidationError(
+            "recomputed prior state lacks required split artefacts"
+        )
+    registry = snapshots["governance_registry"].parsed
+    split_policy = snapshots["split_policy"].parsed
+    field_registry = snapshots["split_field_registry"].parsed
+    assignments = snapshots["split_assignments"].parsed
+    if (
+        type(registry) is not GovernanceRegistry
+        or field_registry is None
+        or assignments is None
+        or split_policy is None
+    ):
+        raise ContractValidationError(
+            "recomputed prior split artefacts are not strictly typed"
+        )
+    evaluated_at = _parse_timestamp(
+        prior_report.evaluation_timestamp,
+        "recomputed prior evaluation timestamp",
+    )
+    if (
+        claim.dataset_id != prior_report.target_dataset_id
+        or claim.dataset_version != prior_report.target_dataset_version
+        or claim.target_use != prior_report.target_use
+        or claim.target_record_ids != prior_report.target_record_ids
+        or claim.registry_sha256
+        != snapshots["governance_registry"].sha256
+        or claim.registry_semantic_sha256 != canonical_sha256(registry)
+        or claim.split_policy_version != split_policy.policy_version
+        or claim.split_policy_sha256 != snapshots["split_policy"].sha256
+        or claim.split_policy_semantic_sha256
+        != prior_state.policy_references.get(
+            "split_policy_semantic_sha256"
+        )
+        or claim.field_registry_version
+        != field_registry.registry_version
+        or claim.field_registry_sha256
+        != snapshots["split_field_registry"].sha256
+        or claim.assignment_set_sha256
+        != assignments.assignment_set_sha256
+        or claim.manifest_sha256 != prior_state.manifest_sha256
+        or claim.readiness_report_digest != prior_report.readiness_digest
+        or claim.readiness_decision != "ready"
+        or claim.runtime_commit_sha != prior_report.code_commit_sha
+        or claim.runtime_source_sha256
+        != prior_report.source_tree_sha256
+        or claim.evaluated_at != evaluated_at
+    ):
+        raise ContractValidationError(
+            "prior verified-state claim differs from recomputed prior evidence"
+        )
+    if (
+        prior_report.code_commit_sha is None
+        or prior_report.source_tree_sha256 is None
+        or not prior_report.code_worktree_clean
+    ):
+        raise ContractValidationError(
+            "recomputed prior runtime provenance is not authoritative"
+        )
+    return _issue_prior_verified_state_proof(
+        dataset_id=prior_report.target_dataset_id,
+        dataset_version=prior_report.target_dataset_version,
+        target_lifecycle=prior_report.target_lifecycle,
+        target_mode=prior_report.target_mode,
+        target_use=prior_report.target_use,
+        execution_mode=prior_report.execution_mode,
+        target_record_ids=prior_report.target_record_ids,
+        registry_sha256=snapshots["governance_registry"].sha256,
+        registry_semantic_sha256=canonical_sha256(registry),
+        split_policy_version=split_policy.policy_version,
+        split_policy_sha256=snapshots["split_policy"].sha256,
+        split_policy_semantic_sha256=claim.split_policy_semantic_sha256,
+        field_registry_version=field_registry.registry_version,
+        field_registry_sha256=snapshots["split_field_registry"].sha256,
+        field_registry_semantic_sha256=(
+            field_registry.registry_semantics_sha256
+        ),
+        assignment_artifact_sha256=snapshots["split_assignments"].sha256,
+        assignment_set_sha256=assignments.assignment_set_sha256,
+        manifest_sha256=prior_state.manifest_sha256,
+        readiness_digest=prior_report.readiness_digest,
+        evaluation_timestamp=prior_report.evaluation_timestamp,
+        runtime_commit_sha=prior_report.code_commit_sha,
+        runtime_source_sha256=prior_report.source_tree_sha256,
+        runtime_source_files=prior_report.runtime_source_files,
+        claim_artifact_sha256=claim_snapshot.sha256,
+    )
+
+
 def _preflight_artifact_graph(
     manifest_path: Path,
     manifest: Mapping[str, Any],
-) -> Tuple[Dict[str, ArtifactSnapshot], Tuple[ReadinessFinding, ...]]:
+    *,
+    repository_root: Path,
+    runtime_code: _RuntimeCodeIdentity,
+    visited_manifest_sha256: frozenset,
+    verification_depth: int,
+) -> Tuple[
+    Dict[str, ArtifactSnapshot],
+    Tuple[ReadinessFinding, ...],
+    Optional[_PriorVerifiedStateProof],
+]:
     """Inspect every independently safe present artefact before reduction."""
     findings = []
+    prior_proof: Optional[_PriorVerifiedStateProof] = None
     snapshots: Dict[str, ArtifactSnapshot] = {}
+    if runtime_code.provenance_errors:
+        for message in runtime_code.provenance_errors:
+            findings.append(
+                ReadinessFinding(
+                    code="RUNTIME_PROVENANCE_INVALID",
+                    severity="invalid",
+                    message=message,
+                    artifact="runtime_provenance",
+                )
+            )
+    elif not runtime_code.worktree_clean:
+        findings.append(
+            ReadinessFinding(
+                code="RUNTIME_WORKTREE_DIRTY",
+                severity="not_ready",
+                message="load-bearing research code has uncommitted modifications",
+                artifact="runtime_provenance",
+            )
+        )
+    if (
+        runtime_code.commit_sha is not None
+        and runtime_code.commit_sha != manifest["code_commit_sha"]
+    ):
+        findings.append(
+            ReadinessFinding(
+                code="RUNTIME_COMMIT_MISMATCH",
+                severity="invalid",
+                message="recorded code commit differs from runtime code state",
+                artifact="runtime_provenance",
+            )
+        )
+    if (
+        runtime_code.source_tree_sha256 is not None
+        and runtime_code.source_tree_sha256
+        != manifest["load_bearing_source_sha256"]
+    ):
+        findings.append(
+            ReadinessFinding(
+                code="RUNTIME_SOURCE_MISMATCH",
+                severity="invalid",
+                message=(
+                    "load-bearing source-tree digest differs from recorded code state"
+                ),
+                artifact="runtime_provenance",
+            )
+        )
     artifacts = dict(manifest["artifacts"])
     allowed = set(REQUIRED_ARTIFACTS) | set(OPTIONAL_ARTIFACTS)
     for name in sorted(set(artifacts) - allowed):
@@ -2233,6 +2523,7 @@ def _preflight_artifact_graph(
         "prior_split_assignments": split_assignment_artifact_from_dict,
         "prior_verified_state": prior_verified_state_from_dict,
         "prior_readiness_report": readiness_report_from_dict,
+        "previous_governance_registry": governance_registry_from_dict,
     }
     for name in sorted(set(snapshots) & set(parsers)):
         try:
@@ -2456,13 +2747,908 @@ def _preflight_artifact_graph(
                 ),
             ),
         )
-    return snapshots, _ordered_findings(findings)
+
+    evaluated_at: Optional[datetime]
+    target_lifecycle: Optional[LifecycleClass]
+    try:
+        evaluated_at = _parse_timestamp(
+            manifest["evaluation_timestamp"],
+            "evaluation_timestamp",
+        )
+    except (ContractValidationError, ValueError, TypeError) as exc:
+        evaluated_at = None
+        findings.append(
+            ReadinessFinding(
+                code="EVALUATION_TIMESTAMP_INVALID",
+                severity="invalid",
+                message=str(exc),
+                artifact="freeze_manifest",
+            )
+        )
+    try:
+        target_lifecycle = LifecycleClass(manifest["target_lifecycle"])
+    except (ValueError, TypeError) as exc:
+        target_lifecycle = None
+        findings.append(
+            ReadinessFinding(
+                code="TARGET_LIFECYCLE_INVALID",
+                severity="invalid",
+                message=f"target lifecycle is invalid: {exc}",
+                artifact="freeze_manifest",
+            )
+        )
+
+    if registry is not None and target_lifecycle is not None:
+        if (
+            registry.dataset_name != manifest["target_dataset_id"]
+            or registry.dataset_version != manifest["target_dataset_version"]
+        ):
+            findings.append(
+                ReadinessFinding(
+                    code="REGISTRY_DATASET_BINDING",
+                    severity="invalid",
+                    message=(
+                        "target dataset identity/version does not match registry"
+                    ),
+                    artifact="governance_registry",
+                )
+            )
+        target_ids = tuple(manifest["target_record_ids"])
+        if tuple(
+            sorted(item.candidate_id for item in registry.records)
+        ) != target_ids:
+            findings.append(
+                ReadinessFinding(
+                    code="REGISTRY_TARGET_BINDING",
+                    severity="invalid",
+                    message=(
+                        "registry record set does not exactly match target record IDs"
+                    ),
+                    artifact="governance_registry",
+                )
+            )
+        eligible_records = tuple(
+            item
+            for item in registry.records
+            if item.lifecycle_class is target_lifecycle
+            and item.split_eligibility
+        )
+        if tuple(
+            sorted(item.candidate_id for item in eligible_records)
+        ) != target_ids:
+            findings.append(
+                ReadinessFinding(
+                    code="TARGET_RECORD_COVERAGE",
+                    severity="not_ready",
+                    message=(
+                        "target record coverage does not match lifecycle and eligibility"
+                    ),
+                    artifact="governance_registry",
+                )
+            )
+        if any(
+            item.workflow_state is not WorkflowState.FROZEN
+            for item in eligible_records
+        ):
+            findings.append(
+                ReadinessFinding(
+                    code="TARGET_WORKFLOW_INCOMPLETE",
+                    severity="not_ready",
+                    message=(
+                        "every target record must complete the workflow before freeze"
+                    ),
+                    artifact="governance_registry",
+                )
+            )
+        if manifest["target_mode"] == "synthetic_simulation":
+            if (
+                not manifest["engineering_test_only"]
+                or target_lifecycle
+                is not LifecycleClass.ENGINEERING_FIXTURE
+                or any(
+                    not item.source_provenance.project_generated_synthetic
+                    for item in eligible_records
+                )
+            ):
+                findings.append(
+                    ReadinessFinding(
+                        code="SYNTHETIC_MODE_GOVERNANCE",
+                        severity="not_ready",
+                        message=(
+                            "synthetic simulation requires engineering-only "
+                            "synthetic records"
+                        ),
+                        artifact="governance_registry",
+                    )
+                )
+        else:
+            if manifest["engineering_test_only"]:
+                findings.append(
+                    ReadinessFinding(
+                        code="BENCHMARK_ENGINEERING_ONLY",
+                        severity="not_ready",
+                        message=(
+                            "engineering-only registry cannot receive benchmark readiness"
+                        ),
+                        artifact="governance_registry",
+                    )
+                )
+            if target_lifecycle not in (
+                LifecycleClass.PILOT_BENCHMARK,
+                LifecycleClass.MAIN_BENCHMARK,
+            ):
+                findings.append(
+                    ReadinessFinding(
+                        code="BENCHMARK_LIFECYCLE",
+                        severity="not_ready",
+                        message=(
+                            "benchmark freeze requires pilot or main benchmark lifecycle"
+                        ),
+                        artifact="governance_registry",
+                    )
+                )
+
+    split_snapshot = snapshots.get("split_assignments")
+    split_artifact = (
+        split_snapshot.parsed
+        if split_snapshot is not None
+        and type(split_snapshot.parsed) is SplitAssignmentArtifact
+        else None
+    )
+    split_policy = (
+        split_policy_snapshot.parsed
+        if split_policy_snapshot is not None
+        else None
+    )
+    field_registry = (
+        field_registry_snapshot.parsed
+        if field_registry_snapshot is not None
+        and type(field_registry_snapshot.parsed) is SplitFieldRegistry
+        else None
+    )
+    if (
+        registry is not None
+        and split_artifact is not None
+        and split_policy is not None
+        and field_registry is not None
+    ):
+        if (
+            split_artifact.dataset_id != registry.dataset_name
+            or split_artifact.dataset_version != registry.dataset_version
+            or split_artifact.policy_version != split_policy.policy_version
+            or split_artifact.field_registry_version
+            != field_registry.registry_version
+            or split_artifact.algorithm_version
+            != split_policy.deterministic_algorithm_version
+            or split_artifact.target_record_ids
+            != tuple(manifest["target_record_ids"])
+        ):
+            findings.append(
+                ReadinessFinding(
+                    code="SPLIT_ASSIGNMENT_BINDING",
+                    severity="invalid",
+                    message=(
+                        "split assignment artifact identity is stale or inconsistent"
+                    ),
+                    artifact="split_assignments",
+                )
+            )
+
+    lifecycle_snapshot = snapshots.get("lifecycle_lineage")
+    lifecycle_policy_snapshot = snapshots.get("lifecycle_policy")
+    if (
+        registry is not None
+        and evaluated_at is not None
+        and lifecycle_snapshot is not None
+        and lifecycle_snapshot.parsed is not None
+        and lifecycle_policy_snapshot is not None
+        and lifecycle_policy_snapshot.parsed is not None
+    ):
+        collect_cross_finding(
+            code="LIFECYCLE_LINEAGE_BINDING",
+            artifact="lifecycle_lineage",
+            check=lambda: validate_lifecycle_lineage(
+                lifecycle_snapshot.parsed,
+                registry,
+                lifecycle_policy_snapshot.parsed,
+                registry_sha256=snapshots["governance_registry"].sha256,
+                evaluated_at=evaluated_at,
+            ),
+        )
+        lineage = lifecycle_snapshot.parsed
+        if (
+            lineage.lineage_mode == "historical"
+            and "previous_governance_registry" not in snapshots
+        ):
+            findings.append(
+                ReadinessFinding(
+                    code="PREVIOUS_REGISTRY_MISSING",
+                    severity="incomplete",
+                    message=(
+                        "historical lifecycle validation requires previous "
+                        "registry evidence"
+                    ),
+                    artifact="previous_governance_registry",
+                )
+            )
+        previous_snapshot = snapshots.get("previous_governance_registry")
+        if (
+            previous_snapshot is not None
+            and previous_snapshot.parsed is not None
+            and previous_snapshot.sha256 != lineage.previous_registry_sha256
+        ):
+            findings.append(
+                ReadinessFinding(
+                    code="PREVIOUS_REGISTRY_BINDING",
+                    severity="invalid",
+                    message=(
+                        "previous registry digest does not match lifecycle lineage"
+                    ),
+                    artifact="previous_governance_registry",
+                )
+            )
+
+    licence_snapshot = snapshots.get("licence_policy")
+    if (
+        registry is not None
+        and target_lifecycle is not None
+        and licence_snapshot is not None
+        and licence_snapshot.parsed is not None
+        and rights_snapshot is not None
+        and rights_snapshot.parsed is not None
+    ):
+        permission_records = tuple(
+            item
+            for item in registry.records
+            if item.lifecycle_class is target_lifecycle
+            and item.split_eligibility
+        )
+        collect_cross_finding(
+            code="PROCESSING_PERMISSION",
+            artifact="processing_rights",
+            check=lambda: _validate_permissions(
+                permission_records,
+                manifest["target_use"],
+                licence_snapshot.parsed,
+                execution_mode=manifest["execution_mode"],
+                rights=rights_snapshot.parsed,
+            ),
+        )
+
+    privacy_snapshot = snapshots.get("privacy_policy")
+    if registry is not None and evaluated_at is not None:
+        collect_cross_finding(
+            code="GOVERNANCE_EVALUATION_TIME",
+            artifact="governance_registry",
+            check=lambda: validate_governance_registry_at(
+                registry,
+                evaluated_at=evaluated_at,
+                intended_use=manifest["target_use"],
+            ),
+        )
+        if (
+            privacy_snapshot is not None
+            and privacy_snapshot.parsed is not None
+        ):
+            def validate_temporal_authority() -> None:
+                try:
+                    validate_governance_temporal_authority(
+                        registry,
+                        evaluated_at=evaluated_at,
+                        exception_authority_roles=(
+                            privacy_snapshot.parsed.exception_authority_roles
+                        ),
+                    )
+                except ContractValidationError as exc:
+                    raise _NotReady(str(exc)) from exc
+
+            collect_cross_finding(
+                code="GOVERNANCE_TEMPORAL_AUTHORITY",
+                artifact="governance_registry",
+                check=validate_temporal_authority,
+            )
+
+    if bundle_snapshot is not None and bundle_snapshot.parsed is not None:
+        bundle = bundle_snapshot.parsed
+        if (
+            target_lifecycle is not None
+            and (
+                bundle.schema_version
+                != EVIDENCE_BOUND_ANNOTATION_SCHEMA_VERSION
+                or bundle.lifecycle_class is not target_lifecycle
+            )
+        ):
+            findings.append(
+                ReadinessFinding(
+                    code="ANNOTATION_TARGET_BINDING",
+                    severity="invalid",
+                    message=(
+                        "annotation bundle schema/lifecycle does not match target"
+                    ),
+                    artifact="annotation_bundle",
+                )
+            )
+        if tuple(
+            sorted({item.record_id for item in bundle.annotations})
+        ) != tuple(manifest["target_record_ids"]):
+            findings.append(
+                ReadinessFinding(
+                    code="ANNOTATION_RECORD_BINDING",
+                    severity="invalid",
+                    message=(
+                        "annotation bundle coverage does not match target records"
+                    ),
+                    artifact="annotation_bundle",
+                )
+            )
+        for sidecar_name, key, expected in (
+            (
+                "annotation_assignments",
+                "assignments",
+                bundle.assignments,
+            ),
+            ("adjudications", "adjudications", bundle.adjudications),
+            ("gold_records", "gold_records", bundle.gold_annotations),
+        ):
+            snapshot = snapshots.get(sidecar_name)
+            if snapshot is None or snapshot.parsed is None:
+                continue
+            if snapshot.parsed[key] != dataset_contract_to_dict(expected):
+                findings.append(
+                    ReadinessFinding(
+                        code="ANNOTATION_SIDECAR_BINDING",
+                        severity="invalid",
+                        message=(
+                            f"{sidecar_name} does not match annotation bundle"
+                        ),
+                        artifact=sidecar_name,
+                    )
+                )
+
+    amendment_snapshot = snapshots.get("governance_amendment")
+    annotation_policy_snapshot = snapshots.get("annotation_schema")
+    if (
+        evaluated_at is not None
+        and registry is not None
+        and amendment_snapshot is not None
+        and amendment_snapshot.parsed is not None
+        and lifecycle_policy_snapshot is not None
+        and lifecycle_policy_snapshot.parsed is not None
+        and privacy_snapshot is not None
+        and privacy_snapshot.parsed is not None
+        and licence_snapshot is not None
+        and licence_snapshot.parsed is not None
+        and annotation_policy_snapshot is not None
+        and annotation_policy_snapshot.parsed is not None
+        and split_policy is not None
+        and field_registry is not None
+    ):
+        collect_cross_finding(
+            code="GOVERNANCE_AMENDMENT_BINDING",
+            artifact="governance_amendment",
+            check=lambda: _validate_amendment_versions(
+                amendment_snapshot.parsed,
+                registry,
+                lifecycle_policy_snapshot.parsed,
+                privacy_snapshot.parsed,
+                licence_snapshot.parsed,
+                annotation_policy_snapshot.parsed,
+                split_policy,
+                field_registry,
+                evaluated_at,
+            ),
+        )
+        if (
+            bundle_snapshot is not None
+            and bundle_snapshot.parsed is not None
+            and rights_snapshot is not None
+            and rights_snapshot.parsed is not None
+            and lifecycle_snapshot is not None
+            and lifecycle_snapshot.parsed is not None
+        ):
+            dependent_times = [
+                registry.created_at,
+                rights_snapshot.parsed.recorded_at,
+                *(
+                    item.recorded_at
+                    for item in lifecycle_snapshot.parsed.records
+                ),
+                *(
+                    item.assigned_at
+                    for item in bundle_snapshot.parsed.assignments
+                ),
+                *(
+                    item.completed_at
+                    for item in bundle_snapshot.parsed.annotations
+                ),
+                *(
+                    item.timestamp
+                    for item in bundle_snapshot.parsed.adjudications
+                ),
+                *(
+                    item.finalisation_timestamp
+                    for item in bundle_snapshot.parsed.gold_annotations
+                ),
+            ]
+            if any(
+                amendment_snapshot.parsed.recorded_at > item
+                for item in dependent_times
+            ):
+                findings.append(
+                    ReadinessFinding(
+                        code="AMENDMENT_CAUSAL_ORDER",
+                        severity="invalid",
+                        message=(
+                            "governance amendment timestamp follows dependent evidence"
+                        ),
+                        artifact="governance_amendment",
+                    )
+                )
+
+    leakage_snapshot = snapshots.get("leakage_audit")
+    if (
+        registry is not None
+        and leakage_snapshot is not None
+        and leakage_snapshot.parsed is not None
+    ):
+        leakage = leakage_snapshot.parsed
+        if (
+            leakage.dataset_id != registry.dataset_name
+            or leakage.dataset_version != registry.dataset_version
+        ):
+            findings.append(
+                ReadinessFinding(
+                    code="LEAKAGE_DATASET_BINDING",
+                    severity="invalid",
+                    message="leakage audit dataset identity does not match",
+                    artifact="leakage_audit",
+                )
+            )
+        if (
+            split_policy is not None
+            and (
+                leakage.near_duplicate_threshold
+                != split_policy.leakage_threshold
+                or leakage.shingle_size != TOKEN_SHINGLE_SIZE
+                or leakage.exclusion_rules
+            )
+        ):
+            findings.append(
+                ReadinessFinding(
+                    code="LEAKAGE_PARAMETER_BINDING",
+                    severity="invalid",
+                    message=(
+                        "leakage audit parameters differ from the governed complete audit"
+                    ),
+                    artifact="leakage_audit",
+                )
+            )
+        if split_artifact is not None:
+            def validate_leakage_recomputation() -> None:
+                recomputed = audit_leakage(
+                    registry,
+                    split_artifact.assignments,
+                    near_duplicate_threshold=leakage.near_duplicate_threshold,
+                    executed_at=leakage.timestamp,
+                    shingle_size=leakage.shingle_size,
+                    exclusion_rules=leakage.exclusion_rules,
+                )
+                if dataset_contract_to_dict(leakage) != dataset_contract_to_dict(
+                    recomputed
+                ):
+                    raise ContractValidationError(
+                        "stored leakage result differs from complete recomputation"
+                    )
+
+            collect_cross_finding(
+                code="LEAKAGE_RECOMPUTATION",
+                artifact="leakage_audit",
+                check=validate_leakage_recomputation,
+            )
+        dimensions = {
+            item.dimension: item for item in leakage.dimensions
+        }
+        if set(dimensions) != REQUIRED_LEAKAGE_DIMENSIONS or any(
+            not dimensions[name].executed
+            or dimensions[name].coverage != 1
+            or dimensions[name].status != "pass"
+            for name in REQUIRED_LEAKAGE_DIMENSIONS
+        ):
+            findings.append(
+                ReadinessFinding(
+                    code="LEAKAGE_DIMENSIONS_NOT_READY",
+                    severity="not_ready",
+                    message=(
+                        "leakage audit required dimensions are skipped, "
+                        "qualified, or incomplete"
+                    ),
+                    artifact="leakage_audit",
+                )
+            )
+        finding_count = sum(
+            item.finding_count for item in leakage.dimensions
+        )
+        if (
+            not leakage.passed
+            or leakage.qualification_status != "unqualified_pass"
+            or leakage.coverage_ratio != 1
+            or leakage.uninspectable_record_count
+            or leakage.missing_coverage_reasons
+            or finding_count
+        ):
+            findings.append(
+                ReadinessFinding(
+                    code="LEAKAGE_RESULT_NOT_READY",
+                    severity="not_ready",
+                    message=(
+                        "leakage audit is failed, qualified, incomplete, "
+                        "or has blocking findings"
+                    ),
+                    artifact="leakage_audit",
+                )
+            )
+
+    if protocol_snapshot is not None and protocol_snapshot.parsed is not None:
+        protocol = protocol_snapshot.parsed
+        if (
+            protocol.protocol_version != manifest["protocol_version"]
+            or protocol.status != manifest["protocol_status"]
+            or manifest["protocol_version"] != "0.1.0"
+            or manifest["protocol_status"] != "draft_pre_registration"
+        ):
+            findings.append(
+                ReadinessFinding(
+                    code="PROTOCOL_MANIFEST_BINDING",
+                    severity="invalid",
+                    message=(
+                        "research protocol identity or status changed unexpectedly"
+                    ),
+                    artifact="protocol",
+                )
+            )
+    if (
+        preregistration_snapshot is not None
+        and preregistration_snapshot.parsed is not None
+    ):
+        preregistration = preregistration_snapshot.parsed
+        if (
+            preregistration.status != manifest["preregistration_status"]
+            or preregistration.status != "preregistration_candidate"
+            or preregistration.protocol_version != manifest["protocol_version"]
+        ):
+            findings.append(
+                ReadinessFinding(
+                    code="PREREGISTRATION_MANIFEST_BINDING",
+                    severity="invalid",
+                    message=(
+                        "preregistration identity or candidate status changed"
+                    ),
+                    artifact="preregistration",
+                )
+            )
+        if (
+            protocol_snapshot is not None
+            and preregistration.protocol_sha256
+            != protocol_snapshot.sha256
+        ):
+            findings.append(
+                ReadinessFinding(
+                    code="PREREGISTRATION_PROTOCOL_BINDING",
+                    severity="invalid",
+                    message="preregistration protocol reference is stale",
+                    artifact="preregistration",
+                )
+            )
+        if (
+            "annotation_schema" in snapshots
+            and "split_policy" in snapshots
+            and (
+                preregistration.annotation_schema_sha256
+                != snapshots["annotation_schema"].sha256
+                or preregistration.split_policy_sha256
+                != snapshots["split_policy"].sha256
+            )
+        ):
+            findings.append(
+                ReadinessFinding(
+                    code="PREREGISTRATION_GOVERNANCE_BINDING",
+                    severity="invalid",
+                    message="preregistration governance references are stale",
+                    artifact="preregistration",
+                )
+            )
+        policy_hash_values = {
+            item.rsplit(":", 1)[1]
+            for item in preregistration.dataset_policy_hashes
+        }
+        required_policy_names = (
+            "lifecycle_policy",
+            "privacy_policy",
+            "licence_policy",
+            "split_field_registry",
+        )
+        if all(name in snapshots for name in required_policy_names):
+            required_policy_hashes = {
+                snapshots[name].sha256 for name in required_policy_names
+            }
+            if not required_policy_hashes.issubset(policy_hash_values):
+                findings.append(
+                    ReadinessFinding(
+                        code="PREREGISTRATION_POLICY_BINDING",
+                        severity="invalid",
+                        message="preregistration policy references are stale",
+                        artifact="preregistration",
+                    )
+                )
+
+    if evaluated_at is not None:
+        temporal_evidence = (
+            (
+                "processing_rights",
+                getattr(
+                    rights_snapshot.parsed,
+                    "recorded_at",
+                    None,
+                )
+                if rights_snapshot is not None
+                else None,
+                "processing rights evidence is future-dated",
+            ),
+            (
+                "governance_amendment",
+                getattr(
+                    amendment_snapshot.parsed,
+                    "recorded_at",
+                    None,
+                )
+                if amendment_snapshot is not None
+                else None,
+                "governance amendment evidence is future-dated",
+            ),
+            (
+                "split_assignments",
+                getattr(split_artifact, "generated_at", None),
+                "split planning evidence is future-dated",
+            ),
+            (
+                "leakage_audit",
+                getattr(
+                    leakage_snapshot.parsed,
+                    "timestamp",
+                    None,
+                )
+                if leakage_snapshot is not None
+                else None,
+                "leakage audit evidence is future-dated",
+            ),
+            (
+                "preregistration",
+                getattr(
+                    preregistration_snapshot.parsed,
+                    "creation_timestamp",
+                    None,
+                )
+                if preregistration_snapshot is not None
+                else None,
+                "preregistration evidence is future-dated",
+            ),
+        )
+        for artifact_name, timestamp, message in temporal_evidence:
+            if timestamp is not None and timestamp > evaluated_at:
+                findings.append(
+                    ReadinessFinding(
+                        code="EVIDENCE_FUTURE_DATED",
+                        severity="not_ready",
+                        message=message,
+                        artifact=artifact_name,
+                    )
+                )
+
+    if (
+        registry is not None
+        and rights_snapshot is not None
+        and rights_snapshot.parsed is not None
+        and lifecycle_snapshot is not None
+        and lifecycle_snapshot.parsed is not None
+        and amendment_snapshot is not None
+        and amendment_snapshot.parsed is not None
+        and split_artifact is not None
+        and leakage_snapshot is not None
+        and leakage_snapshot.parsed is not None
+    ):
+        collect_cross_finding(
+            code="SPLIT_CAUSAL_ORDER",
+            artifact="split_assignments",
+            check=lambda: _validate_split_causal_order(
+                registry=registry,
+                rights=rights_snapshot.parsed,
+                lineage=lifecycle_snapshot.parsed,
+                amendment=amendment_snapshot.parsed,
+                split_artifact=split_artifact,
+                leakage_timestamp=leakage_snapshot.parsed.timestamp,
+            ),
+        )
+
+    replacement_declared = bool(
+        split_policy is not None
+        and split_policy.previous_assignment_sha256 is not None
+    )
+    prior_names = {
+        "prior_split_assignments",
+        "prior_verified_state",
+        "prior_freeze_manifest",
+        "prior_readiness_report",
+    }
+    present_prior_names = prior_names & set(snapshots)
+    if replacement_declared:
+        for missing_name in sorted(prior_names - set(snapshots)):
+            findings.append(
+                ReadinessFinding(
+                    code="PRIOR_STATE_EVIDENCE_MISSING",
+                    severity="incomplete",
+                    message=(
+                        "protected reassignment requires prior verified-state "
+                        f"evidence: {missing_name}"
+                    ),
+                    artifact=missing_name,
+                )
+            )
+        if prior_names.issubset(snapshots) and all(
+            snapshots[name].parsed is not None for name in prior_names
+        ):
+            try:
+                prior_proof = _verified_prior_state_proof(
+                    prior_manifest_path=snapshots[
+                        "prior_freeze_manifest"
+                    ].path,
+                    claim_snapshot=snapshots["prior_verified_state"],
+                    supplied_report=snapshots[
+                        "prior_readiness_report"
+                    ].parsed,
+                    repository_root=repository_root,
+                    visited_manifest_sha256=visited_manifest_sha256,
+                    verification_depth=verification_depth + 1,
+                )
+            except (
+                ContractValidationError,
+                ValueError,
+                TypeError,
+                KeyError,
+            ) as exc:
+                findings.append(
+                    ReadinessFinding(
+                        code="PRIOR_STATE_VERIFICATION_INVALID",
+                        severity="invalid",
+                        message=str(exc),
+                        artifact="prior_freeze_manifest",
+                    )
+                )
+            else:
+                prior_assignments = snapshots[
+                    "prior_split_assignments"
+                ].parsed
+                if (
+                    registry is None
+                    or field_registry is None
+                    or prior_assignments.assignment_set_sha256
+                    != prior_proof.assignment_set_sha256
+                    or snapshots["prior_split_assignments"].sha256
+                    != prior_proof.assignment_artifact_sha256
+                    or snapshots["prior_freeze_manifest"].sha256
+                    != prior_proof.manifest_sha256
+                    or snapshots["prior_readiness_report"].parsed.readiness_digest
+                    != prior_proof.readiness_digest
+                    or snapshots["governance_registry"].sha256
+                    != prior_proof.registry_sha256
+                    or canonical_sha256(registry)
+                    != prior_proof.registry_semantic_sha256
+                    or snapshots["split_field_registry"].sha256
+                    != prior_proof.field_registry_sha256
+                    or field_registry.registry_semantics_sha256
+                    != prior_proof.field_registry_semantic_sha256
+                    or prior_proof.dataset_id
+                    != manifest["target_dataset_id"]
+                    or prior_proof.dataset_version
+                    != manifest["target_dataset_version"]
+                    or prior_proof.target_lifecycle
+                    != manifest["target_lifecycle"]
+                    or prior_proof.target_mode != manifest["target_mode"]
+                    or prior_proof.target_use != manifest["target_use"]
+                    or prior_proof.execution_mode
+                    != manifest["execution_mode"]
+                    or prior_proof.target_record_ids
+                    != tuple(manifest["target_record_ids"])
+                    or split_policy.previous_policy_version
+                    != prior_proof.split_policy_version
+                    or split_policy.previous_policy_sha256
+                    != prior_proof.split_policy_sha256
+                    or split_policy.previous_policy_semantic_sha256
+                    != prior_proof.split_policy_semantic_sha256
+                    or split_policy.prior_verified_state_sha256
+                    != prior_proof.claim_artifact_sha256
+                ):
+                    findings.append(
+                        ReadinessFinding(
+                            code="PRIOR_STATE_CURRENT_BINDING",
+                            severity="invalid",
+                            message=(
+                                "verified prior state does not bind the current "
+                                "reassignment inputs"
+                            ),
+                            artifact="prior_verified_state",
+                        )
+                    )
+    elif present_prior_names:
+        findings.append(
+            ReadinessFinding(
+                code="PRIOR_STATE_UNDECLARED",
+                severity="invalid",
+                message=(
+                    "prior-state evidence is present without replacement intent"
+                ),
+                artifact=sorted(present_prior_names)[0],
+            )
+        )
+
+    if (
+        registry is not None
+        and split_policy is not None
+        and split_artifact is not None
+        and field_registry is not None
+        and (not replacement_declared or prior_proof is not None)
+    ):
+        previous = (
+            snapshots["prior_split_assignments"].parsed.assignments
+            if replacement_declared
+            else ()
+        )
+
+        def validate_split_recomputation() -> None:
+            generated, generated_report = plan_split(
+                registry,
+                split_policy,
+                previous_assignments=previous,
+                prior_verified_state=prior_proof,
+                prior_verified_state_artifact_sha256=(
+                    snapshots["prior_verified_state"].sha256
+                    if replacement_declared
+                    else None
+                ),
+                target_use=manifest["target_use"],
+                execution_mode=manifest["execution_mode"],
+                registry_artifact_sha256=snapshots[
+                    "governance_registry"
+                ].sha256,
+                field_registry_artifact_sha256=snapshots[
+                    "split_field_registry"
+                ].sha256,
+            )
+            if dataset_contract_to_dict(
+                split_artifact.assignments
+            ) != dataset_contract_to_dict(generated):
+                raise ContractValidationError(
+                    "split assignments do not match executable policy"
+                )
+            if split_artifact.balance_report != generated_report:
+                raise ContractValidationError(
+                    "stored split allocation report differs from recomputation"
+                )
+
+        collect_cross_finding(
+            code="SPLIT_RECOMPUTATION",
+            artifact="split_assignments",
+            check=validate_split_recomputation,
+        )
+
+    return snapshots, _ordered_findings(findings), prior_proof
 
 
 def _evaluate_internal(
     manifest_path: Path,
     *,
     repository_root: Optional[Path],
+    visited_manifest_sha256: frozenset = frozenset(),
+    verification_depth: int = 0,
 ) -> Tuple[FreezeReadinessReport, Optional[_EvaluationState]]:
     root = (
         repository_root.resolve()
@@ -2507,16 +3693,79 @@ def _evaluate_internal(
             None,
         )
     manifest_sha = _sha256_bytes(manifest_payload)
+    if manifest_sha in visited_manifest_sha256:
+        message = (
+            "prior-state manifest cycle detected at "
+            f"{manifest_path.resolve()}"
+        )
+        return (
+            _report(
+                manifest={},
+                manifest_sha256=manifest_sha,
+                hashes={},
+                policy_references={},
+                passed=(),
+                failed=("prior_state_cycle",),
+                warnings=(),
+                blocking=(message,),
+                coverage={},
+                decision="invalid",
+                runtime_code=runtime_code,
+                finding_records=(
+                    ReadinessFinding(
+                        code="PRIOR_STATE_CYCLE",
+                        severity="invalid",
+                        message=message,
+                        artifact="prior_freeze_manifest",
+                    ),
+                ),
+            ),
+            None,
+        )
+    if verification_depth > MAX_PRIOR_VERIFICATION_DEPTH:
+        message = (
+            "prior-state verification depth exceeds deterministic limit "
+            f"{MAX_PRIOR_VERIFICATION_DEPTH}"
+        )
+        return (
+            _report(
+                manifest={},
+                manifest_sha256=manifest_sha,
+                hashes={},
+                policy_references={},
+                passed=(),
+                failed=("prior_state_depth",),
+                warnings=(),
+                blocking=(message,),
+                coverage={},
+                decision="invalid",
+                runtime_code=runtime_code,
+                finding_records=(
+                    ReadinessFinding(
+                        code="PRIOR_STATE_DEPTH_EXCEEDED",
+                        severity="invalid",
+                        message=message,
+                        artifact="prior_freeze_manifest",
+                    ),
+                ),
+            ),
+            None,
+        )
+    visited = visited_manifest_sha256 | {manifest_sha}
     try:
         manifest = _strict_manifest(
             parse_json_bytes(manifest_payload, "freeze readiness manifest")
         )
-        snapshots, preflight_findings = _preflight_artifact_graph(
+        snapshots, preflight_findings, prior_proof = _preflight_artifact_graph(
             manifest_path,
             manifest,
+            repository_root=root,
+            runtime_code=runtime_code,
+            visited_manifest_sha256=visited,
+            verification_depth=verification_depth,
         )
         preflight_decision = _reduce_findings(preflight_findings)
-        if preflight_decision in ("invalid", "incomplete"):
+        if preflight_findings:
             blocking = tuple(item.message for item in preflight_findings)
             failed_set = {item.code for item in preflight_findings}
             if any(
@@ -2560,6 +3809,7 @@ def _evaluate_internal(
             manifest,
             snapshots,
             runtime_code,
+            prior_proof,
         )
     except _Incomplete as exc:
         combined_findings = (
